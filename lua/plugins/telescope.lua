@@ -11,9 +11,141 @@ return {
       local telescope = require("telescope")
       local previewers = require("telescope.previewers")
       local actions = require("telescope.actions")
+      local action_state = require("telescope.actions.state")
+      local finders = require("telescope.finders")
+      local tele_utils = require("telescope.utils")
 
       local telescope_multi = require("utils.telescope_multi")
       telescope_multi.patch_open_actions()
+
+      -- Refresh the git_status picker after stage/unstage/checkout without
+      -- moving the cursor. Telescope's default selection_strategy re-selects
+      -- the top row on every finder run, so re-select the same file (or the
+      -- same list position) after the fresh results are applied. The prompt
+      -- is kept too, so an active filter does not get cleared.
+      local function refresh_git_status(prompt_bufnr)
+        local picker = action_state.get_current_picker(prompt_bufnr)
+        if not picker then
+          return
+        end
+
+        local selection = action_state.get_selected_entry()
+        local selected_value = selection and selection.value
+        local selected_index = selection and picker.manager:find_entry(selection)
+
+        local output = tele_utils.get_os_command_output(
+          { "git", "status", "-z", "-u", "--", "." },
+          picker.cwd
+        )
+        if type(output) ~= "table" then
+          return
+        end
+        local results = {}
+        if output[1] and output[1] ~= "" then
+          results = vim.split(output[1], "\0", { trimempty = true })
+        end
+
+        local entry_maker = picker.finder.entry_maker
+        local base = finders.new_table({ results = results, entry_maker = entry_maker })
+
+        local function restore_selection()
+          if picker.closed or not picker.manager then
+            return
+          end
+          local count = picker.manager:num_results()
+          if count == 0 then
+            return
+          end
+
+          -- Same file if it is still listed; otherwise the same position.
+          local index
+          if selected_value then
+            for i = 1, count do
+              local entry = picker.manager:get_entry(i)
+              if entry and entry.value == selected_value then
+                index = i
+                break
+              end
+            end
+          end
+          index = index or math.max(1, math.min(selected_index or 1, count))
+          picker:set_selection(picker:get_row(index))
+        end
+
+        -- The picker's completor is schedule_wrapped, so queue the restore
+        -- behind it to run after Telescope has reset the selection.
+        local restore = setmetatable({
+          entry_maker = entry_maker,
+          close = base.close,
+        }, {
+          __call = function(_, prompt, process_result, process_complete)
+            base(prompt, process_result, function()
+              process_complete()
+              vim.schedule(restore_selection)
+            end)
+          end,
+        })
+
+        picker:refresh(restore)
+      end
+
+      local function run_git(picker, args, label)
+        local _, ret, stderr = tele_utils.get_os_command_output(args, picker.cwd)
+        if ret ~= 0 then
+          vim.notify(
+            string.format("git %s failed: %s", label, vim.trim(table.concat(stderr or {}, " "))),
+            vim.log.levels.ERROR
+          )
+          return false
+        end
+        return true
+      end
+
+      local function git_add_selected(prompt_bufnr)
+        local picker = action_state.get_current_picker(prompt_bufnr)
+        local selection = action_state.get_selected_entry()
+        if not picker or not selection then
+          return
+        end
+        if run_git(picker, { "git", "add", "--", selection.value }, "add") then
+          refresh_git_status(prompt_bufnr)
+        end
+      end
+
+      -- Checkout (discard unstaged changes) without closing the picker;
+      -- Telescope's actions.git_checkout closes it.
+      local function git_checkout_selected(prompt_bufnr)
+        local picker = action_state.get_current_picker(prompt_bufnr)
+        local selection = action_state.get_selected_entry()
+        if not picker or not selection then
+          return
+        end
+        if run_git(picker, { "git", "checkout", "--", selection.value }, "checkout") then
+          vim.cmd("checktime")
+          refresh_git_status(prompt_bufnr)
+        end
+      end
+
+      local function git_unstage_selected(prompt_bufnr)
+        local picker = action_state.get_current_picker(prompt_bufnr)
+        local selection = action_state.get_selected_entry()
+        if not picker or not selection then
+          return
+        end
+        local cmd = { "git", "restore", "--staged", "--", selection.value }
+        -- Unborn branch (fresh repo, no commits) has no HEAD to restore from;
+        -- drop the staged entry from the index instead.
+        local head = vim.system(
+          { "git", "-C", picker.cwd or vim.fn.getcwd(), "rev-parse", "--verify", "-q", "HEAD" },
+          { text = true }
+        ):wait()
+        if head.code ~= 0 then
+          cmd = { "git", "rm", "--cached", "-r", "--", selection.value }
+        end
+        if run_git(picker, cmd, "restore") then
+          refresh_git_status(prompt_bufnr)
+        end
+      end
 
       -- Candidate list with Ctrl-j/k; preview half-page with Ctrl-d/u.
       -- Tab toggles multi-select (git status go / <leader>go); Ctrl-t/s/v/x open all selected.
@@ -68,15 +200,23 @@ return {
                 desc = "telescope|toggle_selection + move_selection_previous",
               })
               -- Stage/unstage moved off Tab (was git_staging_toggle).
+              -- <C-g>s always stages, <C-g>u always unstages.
               vim.keymap.set({ "i", "n" }, "<C-g>s", function()
-                actions.git_staging_toggle(prompt_bufnr)
+                git_add_selected(prompt_bufnr)
               end, {
                 buffer = prompt_bufnr,
-                desc = "telescope|git_staging_toggle",
+                desc = "telescope|git_add",
               })
-              -- Checkout the file under the cursor (discards unstaged changes).
+              vim.keymap.set({ "i", "n" }, "<C-g>u", function()
+                git_unstage_selected(prompt_bufnr)
+              end, {
+                buffer = prompt_bufnr,
+                desc = "telescope|git_restore_staged",
+              })
+              -- Checkout the file under the cursor (discards unstaged changes),
+              -- staying in the picker.
               vim.keymap.set({ "i", "n" }, "<C-g>x", function()
-                actions.git_checkout(prompt_bufnr)
+                git_checkout_selected(prompt_bufnr)
               end, {
                 buffer = prompt_bufnr,
                 desc = "telescope|git_checkout",

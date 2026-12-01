@@ -247,6 +247,81 @@ return {
         })
       end
 
+      -- <C-g>s / <C-g>u / <C-g>x: stage, unstage, or check out the node under
+      -- the cursor (a file, or a directory and everything beneath it).
+      local function git_node_action(args, done)
+        local api = require("nvim-tree.api")
+        local node = api.tree.get_node_under_cursor()
+        local path = node and node.absolute_path
+        if not path or path == "" then
+          return
+        end
+
+        local git_util = require("utils.git")
+        -- Follow symlinks so a linked file/dir uses the target's git repo.
+        local real = git_util.realpath(path) or path
+        local repo = git_util.nearest({ start = real, silent = true })
+        if not repo then
+          vim.notify("Not inside a git repo", vim.log.levels.WARN)
+          return
+        end
+
+        -- Repo-relative path built from realpath: `ls-files` would miss
+        -- untracked files and directories, which are exactly what gets staged.
+        local root = vim.fs.normalize(repo.root)
+        local target = vim.fs.normalize(real)
+        local rel
+        if target == root then
+          rel = "."
+        elseif vim.startswith(target, root .. "/") then
+          rel = target:sub(#root + 2)
+        else
+          vim.notify("Path is outside the git work tree", vim.log.levels.ERROR)
+          return
+        end
+
+        -- `git restore --staged` needs HEAD. An unborn branch (fresh repo, no
+        -- commits yet) has none, so remove the staged entry from the index
+        -- instead — that is what unstaging means when nothing is committed.
+        if args[1] == "restore" then
+          local head = vim.system(
+            { "git", "-C", repo.root, "rev-parse", "--verify", "-q", "HEAD" },
+            { text = true }
+          ):wait()
+          if head.code ~= 0 then
+            args = { "rm", "--cached", "-r" }
+          end
+        end
+
+        local cmd = { "git", "-C", repo.root }
+        vim.list_extend(cmd, args)
+        vim.list_extend(cmd, { "--", rel })
+        local result = vim.system(cmd, { text = true }):wait()
+        if result.code ~= 0 then
+          vim.notify(
+            string.format("git %s failed: %s", args[1], vim.trim(result.stderr or "")),
+            vim.log.levels.ERROR
+          )
+          return
+        end
+
+        vim.notify(string.format("%s: %s", done, rel), vim.log.levels.INFO)
+        api.tree.reload()
+        vim.cmd("checktime")
+      end
+
+      local function bind_git_node_maps(map_fn)
+        map_fn("<C-g>s", function()
+          git_node_action({ "add" }, "Staged")
+        end, "Git: Stage")
+        map_fn("<C-g>u", function()
+          git_node_action({ "restore", "--staged" }, "Unstaged")
+        end, "Git: Unstage")
+        map_fn("<C-g>x", function()
+          git_node_action({ "checkout" }, "Checked out")
+        end, "Git: Checkout (discard unstaged changes)")
+      end
+
       -- sd: directory picker scoped to the node under cursor
       -- [count]sd: same, but at hierarchy depth `count` from the project root
       local function find_dir_node(cwd)
@@ -504,6 +579,7 @@ return {
           end
           tree_map("gl", git_log_node, "Git Log: File/Dir")
           tree_map("go", git_status_node, "Git Status: Dir")
+          bind_git_node_maps(tree_map)
           tree_map("sd", find_dir_node, "Find Directory ([count]sd = hierarchy level)")
           tree_map("sD", find_dir_node_from_yank, "Find Directory (yank) ([count]sD)")
           tree_map("ss", search_unnamed_node, "Search yank ([count]ss = hierarchy level)")
@@ -579,6 +655,9 @@ return {
           vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
           vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
           vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
+          bind_git_node_maps(function(lhs, rhs, desc)
+            vim.keymap.set('n', lhs, rhs, opts(desc))
+          end)
           vim.keymap.set('n', 'sd', find_dir_node, opts('Find Directory ([count]sd = hierarchy level)'))
           vim.keymap.set('n', 'sD', find_dir_node_from_yank, opts('Find Directory (yank) ([count]sD)'))
           vim.keymap.set('n', 'ss', search_unnamed_node, opts('Search yank ([count]ss = hierarchy level)'))
