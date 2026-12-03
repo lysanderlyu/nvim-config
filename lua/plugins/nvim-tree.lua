@@ -247,6 +247,51 @@ return {
         })
       end
 
+      -- gd: DiffBandit Git diff scoped to the node under cursor (file or folder).
+      -- DiffBandit runs `git -C <root>`, so the pathspec must be repo-root-relative.
+      local function git_diff_node()
+        local api = require("nvim-tree.api")
+        local node = api.tree.get_node_under_cursor()
+        local path = node and node.absolute_path
+        if not path or path == "" then
+          return
+        end
+
+        local git_util = require("utils.git")
+        -- Follow symlinks so a linked file/dir diffs the target's git repo.
+        local real = git_util.realpath(path) or path
+        local repo = git_util.nearest({ start = real, silent = true })
+        if not repo then
+          vim.notify("Not inside a git repo", vim.log.levels.WARN)
+          return
+        end
+
+        local root = vim.fs.normalize(repo.root)
+        local target = vim.fs.normalize(real)
+        local rel
+        if target == root then
+          rel = "."
+        elseif vim.startswith(target, root .. "/") then
+          rel = target:sub(#root + 2)
+        else
+          vim.notify("Path is outside the git work tree", vim.log.levels.ERROR)
+          return
+        end
+
+        -- Aerial's outline splits the curated diff layout; close it first.
+        -- Closing also sets Aerial's was_closed flag, so it stays shut while
+        -- the diff tab is open instead of re-opening on buffer enter.
+        local aerial = package.loaded["aerial"]
+        if aerial and aerial.is_open() then
+          aerial.close()
+        end
+
+        local session, err = require("diffbandit").git({ pathspecs = { rel } })
+        if not session then
+          vim.notify(err or "DiffBandit: no git changes", vim.log.levels.WARN)
+        end
+      end
+
       -- <C-g>s / <C-g>u / <C-g>x: stage, unstage, or check out the node under
       -- the cursor (a file, or a directory and everything beneath it).
       local function git_node_action(args, done)
@@ -579,6 +624,7 @@ return {
           end
           tree_map("gl", git_log_node, "Git Log: File/Dir")
           tree_map("go", git_status_node, "Git Status: Dir")
+          tree_map("gd", git_diff_node, "DiffBandit: Git diff (file/dir)")
           bind_git_node_maps(tree_map)
           tree_map("sd", find_dir_node, "Find Directory ([count]sd = hierarchy level)")
           tree_map("sD", find_dir_node_from_yank, "Find Directory (yank) ([count]sD)")
