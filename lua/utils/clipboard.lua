@@ -841,6 +841,84 @@ end
 -- Back-compat alias (older call sites / comments).
 M.with_shift_ctrl_c = M.with_shift_path_keys
 
+---Telescope picker buffer maps: <C-y> copies the realpath, <C-S-y> the path
+---relative to the nearest repo (same convention as the fzf pickers), <C-o>
+---opens the entry under the cursor with the system app (<leader>op). Copies
+---every <Tab>-selected entry, or the entry under the cursor. Plain buffer
+---mappings, so the picker stays open.
+---@param prompt_bufnr number
+function M.telescope_path_maps(prompt_bufnr)
+  local action_state = require("telescope.actions.state")
+
+  ---git_status entries carry an absolute `path`; fall back to `value`
+  ---(repo-relative) for entry makers that only set it.
+  ---@param entry table|nil
+  ---@return string|nil
+  local function entry_path(entry)
+    local path = entry and (entry.path or entry.value)
+    if path and path ~= "" then
+      return path
+    end
+    return nil
+  end
+
+  local function copy(mode)
+    return function()
+      local picker = action_state.get_current_picker(prompt_bufnr)
+      local entries = picker and picker:get_multi_selection() or {}
+      if #entries == 0 then
+        local entry = action_state.get_selected_entry()
+        entries = entry and { entry } or {}
+      end
+
+      local paths = {}
+      for _, entry in ipairs(entries) do
+        local path = entry_path(entry)
+        if path then
+          paths[#paths + 1] = MODES[mode].map(path)
+        end
+      end
+      if #paths == 0 then
+        vim.notify("No file under the cursor", vim.log.levels.WARN)
+        return
+      end
+
+      local text = M.copy_paths(paths)
+      if #paths == 1 then
+        vim.notify(MODES[mode].label .. " copied: " .. text)
+      else
+        vim.notify(("%d %s copied"):format(#paths, MODES[mode].label:lower() .. "s"))
+      end
+    end
+  end
+
+  vim.keymap.set({ "i", "n" }, "<C-y>", copy("realpath"), {
+    buffer = prompt_bufnr,
+    nowait = true,
+    desc = "telescope|copy realpath",
+  })
+  vim.keymap.set({ "i", "n" }, "<C-S-y>", copy("relpath"), {
+    buffer = prompt_bufnr,
+    nowait = true,
+    desc = "telescope|copy relative path",
+  })
+  -- Open the entry under the cursor (not the multi-selection) with the OS
+  -- default app, like <C-o> in the fzf pickers.
+  vim.keymap.set({ "i", "n" }, "<C-o>", function()
+    local path = entry_path(action_state.get_selected_entry())
+    if not path then
+      vim.notify("No file under the cursor", vim.log.levels.WARN)
+      return
+    end
+    -- realpath so soft-linked entries open the real file.
+    M.open_path(M.realpath(path))
+  end, {
+    buffer = prompt_bufnr,
+    nowait = true,
+    desc = "telescope|open with system app",
+  })
+end
+
 function M.copy_fs_object_from_nvim_tree()
   local api = require("nvim-tree.api")
   local node = api.tree.get_node_under_cursor()

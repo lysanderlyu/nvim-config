@@ -221,6 +221,10 @@ return {
                 buffer = prompt_bufnr,
                 desc = "telescope|git_checkout",
               })
+              -- <C-y> realpath, <C-S-y> repo-relative path, <C-o> open with the
+              -- system app (same as the fzf pickers); copies <Tab>-selected
+              -- files, opens the one under the cursor.
+              require("utils.clipboard").telescope_path_maps(prompt_bufnr)
               -- Re-bind open keys after Telescope defaults (multi-open via action_set.edit hook).
               vim.schedule(function()
                 telescope_multi.bind_open_keys(prompt_bufnr)
