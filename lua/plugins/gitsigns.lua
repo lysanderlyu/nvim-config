@@ -68,8 +68,8 @@ return {
           -- Preview hunk
           map("n", "<leader>hp", gs.preview_hunk)
           -- Jump to the next / previous diff hunk (差异点)
-          map("n", "<leader>hn", function() gs.nav_hunk("next") end)
-          map("n", "<leader>hN", function() gs.nav_hunk("prev") end)
+          map("n", "]h", function() gs.nav_hunk("next") end)
+          map("n", "[h", function() gs.nav_hunk("prev") end)
           -- Blame line
           map("n", "<leader>hb", gs.blame_line)
         end,
