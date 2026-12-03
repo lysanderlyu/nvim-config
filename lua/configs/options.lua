@@ -131,6 +131,8 @@ vim.filetype.add({
     uc = "javascript",
   },
   pattern = {
+    -- *.kconfig is a Kconfig file in any letter case (foo.kconfig, FOO.KCONFIG).
+    [".*%.[kK][cC][oO][nN][fF][iI][gG]"] = "kconfig",
     -- Lua patterns are case-sensitive, so spell out both cases.
     [".*[cC][oO][nN][fF][iI][gG].*%.[iI][nN]"] = function(path)
       -- configure.in is Autoconf, not Kconfig.
