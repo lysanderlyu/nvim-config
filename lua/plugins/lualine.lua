@@ -4,8 +4,15 @@ return {
     config = function()
       local theme = require("configs.lualine.lualine-theme").dim_tabs
 
+      -- Winbar function/class breadcrumb. Global switch for this Neovim run,
+      -- off by default; <leader>uo toggles it for every window/tab.
+      local show_code_context = false
+
       -- Treesitter-based function/class context
       local function current_code_context()
+        if not show_code_context then
+          return ""
+        end
         local ok, node = pcall(vim.treesitter.get_node)
         if not ok or not node then return "" end
 
@@ -143,6 +150,12 @@ return {
           lualine_z = {}
         },
       }
+
+      -- Toggle the winbar breadcrumb globally for this Neovim session.
+      vim.keymap.set("n", "<leader>uo", function()
+        show_code_context = not show_code_context
+        require("lualine").refresh({ place = { "winbar" }, scope = "all", force = true })
+      end, { desc = "Toggle function/class context (global)" })
 
       -- Always show the tabline
       vim.o.showtabline = 2

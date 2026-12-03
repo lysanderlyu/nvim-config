@@ -223,6 +223,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>Pi` | 将剪切板的图片放置当前Markdown同级目录并返回链接以供Markdown渲染(按P会将链接粘贴) |
 | `<leader>so` | 打开大纲/函数/结构体/类/标题查询跳转窗口 |
 | `<leader>ao` | 打开函数/结构体/类/标题浏览窗口 |
+| `<leader>uo` | 全局显示/隐藏顶部函数/结构体/类上下文（默认关闭，本次 nvim 运行期间有效） |
 | `<leader>ms` | 打开符号搜索(Namu) |
 | `<leader>mp` | 打开工作区搜索(Namu) |
 | `]f` | 定位到下一个函数 |
