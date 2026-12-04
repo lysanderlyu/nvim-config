@@ -193,8 +193,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>tq` | 关闭 tab |
 | `<leader>;0` | 跳转到最后一个 tab |
 | `;N` | 跳转到第N个tab |
-| `<leader>lt` | 下一个 tab |
-| `<leader>ht` | 上一个 tab |
+| `gt` / `gT` | 下一个 / 上一个 tab（Neovim 原生；原 `<leader>lt` / `<leader>ht` 已移除，`<leader>ht` 现用于 Haunt） |
 
 ### 3. 文件操作
 
@@ -427,6 +426,21 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>cd` | 切换工作目录 |
 | `<leader>dg` | diffget 获取修改 |
 | `<leader>dp` | diffput 推送修改 |
+
+#### Haunt 行内注释
+
+注释以 ghost text 显示在代码行尾，内容保存在文件之外（按 git 分支区分，默认显示在行尾）。
+
+| 快捷键 | 功能 |
+|--------|------|
+| `<leader>ha` | 为当前行 / 选区添加或编辑注释 |
+| `<leader>ht` | 显示 / 隐藏当前行的注释 |
+| `<leader>hd` | 删除当前行的注释 |
+| `<leader>hn` / `<leader>hN` | 跳到下一条 / 上一条注释 |
+| `<leader>hl` | 打开注释列表（picker） |
+| `<leader>hq` | 把注释发送到 quickfix |
+
+`<leader>hl` 列表内（与其它 picker 一致）：`Ctrl+y` 复制 realpath，`Ctrl+Shift+y` 复制相对路径，`Ctrl+c` 复制文件对象（可在 nvim-tree 中粘贴），`Ctrl+o` 用系统应用打开，`Ctrl+v` / `Ctrl+s` 垂直 / 水平分屏打开，`Ctrl+t` 新 tab 打开；分屏和 tab 会定位到注释所在行。
 
 #### UI 开关 (Snacks Toggle)
 
