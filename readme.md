@@ -389,7 +389,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `gy` | 复制当前文件绝对路径 |
 | `gl` | Git log 查看光标下文件或目录的提交历史（自动定位最近仓库 / 软链接真实路径）；Enter 打开该文件 diff，Ctrl+Enter 打开整个 commit |
 | `go` | Git status 查看光标下目录（文件则取其父目录）的变更，与 `<leader>go` 同一窗口；仅列出该目录下的文件（自动定位最近仓库 / 软链接真实路径）；Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径（Tab 多选时复制全部选中文件），Ctrl+o 用系统应用打开 |
-| `gd` | 用 DiffBandit 打开光标下文件或目录的 Git diff（`DiffBanditGit -- <路径>`，自动定位最近仓库 / 软链接真实路径） |
+| `gd` | 用 DiffBandit 查看光标下节点相对最近仓库的 Git diff：文件打开普通 diff；目录打开递归文件夹视图，左侧为最近提交（HEAD）的文件，右侧为当前工作区文件，改动行在 gutter 标记（自动忽略 `.git` 与 gitignore 路径；自动定位最近仓库 / 软链接真实路径） |
 | `C-g s` / `C-g u` | stage / unstage 光标下的文件或目录（目录则作用于其下所有文件；自动定位最近仓库 / 软链接真实路径） |
 | `C-g x` | checkout 光标下的文件或目录，丢弃未暂存的修改 |
 | `sd` | 在光标下的文件夹中搜索子目录；左 30% / 中 20% 目录树 / 右 45% 文件预览。Ctrl+j/k 选择文件，Ctrl+d/u 滚动文件预览，Ctrl+Enter 打开文件，Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径，Ctrl+c 复制文件到系统剪切板，Ctrl+p 粘贴到 nvim-tree，Ctrl+o 用系统应用打开，Ctrl+h/l 折叠/展开目录；Enter 跳转并展开（不切换工作目录） |

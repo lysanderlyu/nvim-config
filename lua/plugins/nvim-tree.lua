@@ -247,8 +247,10 @@ return {
         })
       end
 
-      -- gd: DiffBandit Git diff scoped to the node under cursor (file or folder).
-      -- DiffBandit runs `git -C <root>`, so the pathspec must be repo-root-relative.
+      -- gd: DiffBandit Git diff scoped to the node under cursor. A folder opens
+      -- a recursive folder view (HEAD on the left, working tree on the right);
+      -- a file opens the regular Git diff. DiffBandit runs `git -C <root>`, so
+      -- pathspecs must be repo-root-relative.
       local function git_diff_node()
         local api = require("nvim-tree.api")
         local node = api.tree.get_node_under_cursor()
@@ -284,6 +286,15 @@ return {
         local aerial = package.loaded["aerial"]
         if aerial and aerial.is_open() then
           aerial.close()
+        end
+
+        -- Folders get the recursive HEAD-vs-working folder view.
+        if vim.fn.isdirectory(real) == 1 then
+          local ok, err = require("utils.diffbandit_folder").open(root, rel)
+          if not ok then
+            vim.notify(err or "DiffBandit: no folder diff", vim.log.levels.WARN)
+          end
+          return
         end
 
         local session, err = require("diffbandit").git({ pathspecs = { rel } })
