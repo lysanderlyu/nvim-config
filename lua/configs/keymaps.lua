@@ -119,7 +119,9 @@ end, vim.tbl_extend("force", opts, { desc = "Git branches (nearest repo)" }))
 -- Others
 vim.keymap.set("n", "<leader>km", builtin.keymaps, opts)
 vim.keymap.set("n", "<leader>cm", builtin.commands, opts)
-vim.keymap.set("n", "<leader>/", builtin.current_buffer_fuzzy_find, opts)
+vim.keymap.set("n", "<leader>/", function()
+  require("snacks").picker.lines()
+end, vim.tbl_extend("force", opts, { desc = "Buffer lines" }))
 
 -- map cn and cm to copy the file name
 -- vim.keymap.set("n", "<leader>cn", ":let @+ = expand('%:p')<CR>")

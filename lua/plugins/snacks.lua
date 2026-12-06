@@ -344,8 +344,7 @@ return {
         end
       end, desc = "Git Log Line" },
       -- Grep
-      { "<leader>sb", function() Snacks.picker.lines() end, desc = "Buffer Lines" },
-      { "<leader>sB", function()
+      { "<leader>sb", function()
         local yank = vim.fn.getreg('"')
         yank = yank:gsub("[\r\n]+", " "):gsub("^%s*(.-)%s*$", "%1")
         if yank == "" then
