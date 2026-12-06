@@ -1,7 +1,7 @@
 return {
   {
     "nvim-telescope/telescope.nvim",
-    tag = "0.1.8",
+    -- tag = "0.1.8", -- unpinned: 0.1.8 called nvim-treesitter.parsers.ft_to_lang, removed on main
     dependencies = {
       "nvim-lua/plenary.nvim",
       -- "nvim-telescope/telescope-fzf-native.nvim",
