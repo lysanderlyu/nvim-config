@@ -19,7 +19,9 @@ return {
 
       -- Custom Keymaps
       local opts = { noremap = true, silent = true }
-      vim.keymap.set('n', '<leader>sC', '<cmd>ToggleTerm direction=horizontal<cr>', { desc = "Terminal Horizontal" })
+      -- Terminals by position (count keeps them independent: 1 = bottom, 2 = right)
+      vim.keymap.set('n', '<leader>sc', '<cmd>1ToggleTerm direction=horizontal<cr>', { desc = "Terminal (bottom)" })
+      vim.keymap.set('n', '<leader>sC', '<cmd>2ToggleTerm direction=vertical size=80<cr>', { desc = "Terminal (right)" })
 
       function _G.set_terminal_keymaps()
         local opts = {buffer = 0}

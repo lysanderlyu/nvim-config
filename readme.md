@@ -168,8 +168,7 @@ nvim
 | `N;d` | 删除 N 行并复制到系统剪贴板 |
 | `';` | Visual模式下复制到系统剪贴板 |
 | `;'` | 粘贴系统剪贴板内容 |
-| `<leader>sb` | 打开当前文件搜索框 |
-| `<leader>sB` | 同 `<leader>sb`（当前 buffer 内搜行），但用 `"` 寄存器内容预填搜索框 |
+| `<leader>sb` | 在当前 buffer 内搜行，用 `"` 寄存器内容作为字面量（`\V`）预填搜索框；寄存器为空时提示 No yanked text |
 | `<leader>sg` | 打开文本全局搜索框；Ctrl+y/Ctrl+Shift+y/Ctrl+c/Ctrl+p/Ctrl+o 同 ff |
 | `<leader>ss` | 将当前`"`寄存器的文本进行全局搜索；快捷键同 sg |
 | `<leader>sS` | 将当前`+`寄存器（也就是系统剪切板）的文本进行全局搜索；快捷键同 sg |
@@ -233,7 +232,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | 快捷键 | 功能 |
 |--------|------|
 | `<leader>sh` | 搜索帮助标签 |
-| `<leader>/` | 当前缓冲区模糊查找 |
+| `<leader>/` | 当前缓冲区行的模糊选择（`Snacks.picker.lines`） |
 | `<leader>km` | 查看所有快捷键 |
 | `<leader>cm` | 查看所有命令 |
 | `<leader>ff` | 全局文件搜索；Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径，Ctrl+c 复制文件到系统剪切板，Ctrl+p 粘贴到 nvim-tree 光标目录，Ctrl+o 用系统应用打开 |
@@ -415,7 +414,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>di` | 编译 D2 图并打开 |
 | `<leader>ac`, `<leader>ae`, `<leader>a{` | 对齐 N 行注释、等号、花括号 |
 | `<leader>cn` | 复制当前文件绝对路径 |
-| `<leader>sC` | 打开系统终端 |
+| `<leader>sc` | 在窗口**下方**打开终端（toggleterm 1 号，horizontal） |
+| `<leader>sC` | 在窗口**右侧**打开终端（toggleterm 2 号，vertical，宽 80 列） |
 | `<leader>cp` | 编译当前的Plantuml文件并打开生成的PNG |
 | `<leader>cP` | 编译当前的Plantuml文件到PNG但不打开 |
 | `<leader>pt` | 将当前的Puml文件用浏览器预览/停止预览 |
