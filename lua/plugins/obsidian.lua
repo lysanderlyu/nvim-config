@@ -186,7 +186,10 @@ return {
     },
 
     ui = {
-      enable = true,
+      -- render-markdown.nvim already renders bullets, checkboxes, and links.
+      -- Obsidian's extra conceallevel-based UI is redundant and only warns
+      -- that conceallevel is 0 (Neovim's default) on every markdown buffer.
+      enable = false,
       update_debounce = 200,
       max_file_length = 5000,
       bullets = { char = "•", hl_group = "ObsidianBullet" },
