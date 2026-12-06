@@ -598,6 +598,61 @@ return {
           end
         end
       end
+
+      -- Aerial opening (or closing) resizes the markdown window, and tables are
+      -- wrapped to the width available when they are parsed. render-markdown
+      -- debounces updates by *dropping* any that arrive within `debounce` ms of
+      -- a previous one (Decorator:schedule ignores the callback while it is
+      -- `running`), so a resize right after a render is lost and the table keeps
+      -- the old window's width. Re-run the resize update when no render happened
+      -- in the meantime, after the debounce window has passed.
+      local ui = require("render-markdown.core.ui")
+      local manager = require("render-markdown.core.manager")
+      local state = require("render-markdown.state")
+      local resize_delay = (opts.debounce or 100) + 50
+      local resize_wins = {}
+      local resize_scheduled = false
+      local function render_resized()
+        resize_scheduled = false
+        local pending = resize_wins
+        resize_wins = {}
+        for win, seen in pairs(pending) do
+          if vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == seen.buf then
+            local decorator = ui.get(seen.buf)
+            if decorator.n == seen.parses then
+              -- Clear the debounce guard: the dropped update never reached the
+              -- parser, so nothing has re-wrapped the table for the new width.
+              decorator.running = false
+              ui.update(seen.buf, win, "WinResized", true)
+            end
+          end
+        end
+      end
+      vim.api.nvim_create_autocmd("WinResized", {
+        group = vim.api.nvim_create_augroup("RenderMarkdownResize", { clear = true }),
+        callback = function()
+          for _, win in ipairs(vim.v.event.windows or {}) do
+            local buf = vim.api.nvim_win_get_buf(win)
+            -- Only touch buffers the plugin itself renders (same condition as
+            -- its own WinResized handler), so this stays inert for everything
+            -- else, including buffers where rendering is toggled off.
+            if
+              vim.tbl_contains(opts.file_types, vim.bo[buf].filetype)
+              and manager.attached(buf)
+              and state.get(buf).enabled
+            then
+              -- Decorator.n counts completed parses; it stays the same if the
+              -- plugin's own WinResized update was dropped.
+              resize_wins[win] = { buf = buf, parses = ui.get(buf).n }
+            end
+          end
+          if resize_scheduled or next(resize_wins) == nil then
+            return
+          end
+          resize_scheduled = true
+          vim.defer_fn(render_resized, resize_delay)
+        end,
+      })
     end,
   },
 }
