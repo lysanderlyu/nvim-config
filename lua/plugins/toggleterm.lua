@@ -21,7 +21,16 @@ return {
       local opts = { noremap = true, silent = true }
       -- Terminals by position (count keeps them independent: 1 = bottom, 2 = right)
       vim.keymap.set('n', '<leader>sc', '<cmd>1ToggleTerm direction=horizontal<cr>', { desc = "Terminal (bottom)" })
-      vim.keymap.set('n', '<leader>sC', '<cmd>2ToggleTerm direction=vertical size=80<cr>', { desc = "Terminal (right)" })
+      -- toggleterm's vertical split opens on the right by default (botright vsplit);
+      -- size is half the current column count.
+      vim.keymap.set('n', '<leader>sC', function()
+        local term = require("toggleterm.terminal").get_or_create_term(2, nil, "vertical")
+        if term:is_open() then
+          term:close()
+          return
+        end
+        term:open(math.floor(vim.o.columns / 2), "vertical")
+      end, { desc = "Terminal (right, 50%)" })
 
       function _G.set_terminal_keymaps()
         local opts = {buffer = 0}
