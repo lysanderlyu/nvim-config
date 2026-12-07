@@ -534,8 +534,6 @@ vim.api.nvim_create_user_command("Mc", function()
 end, {})
 vim.keymap.set("n", "<leader>mc", ":Mc<CR>", { noremap = true, silent = true, desc = "View Markdown on image" })
 
--- Delete buffer quickly
-vim.keymap.set("n", "<leader>bd", ":bd<CR>", { desc = "delete current buffer" })
 -- reload current buffer
 vim.keymap.set("n", "<leader>br", ":e!<CR>", { desc = "reload current buffer" })
 vim.keymap.set("n", "<leader>bR", ":bufdo e!<CR>", { desc = "reload all buffers" })
