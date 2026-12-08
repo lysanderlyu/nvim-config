@@ -129,6 +129,11 @@ vim.filetype.add({
     drawio = "xml",
     inc = "bitbake",
     uc = "javascript",
+    -- Android HIDL interfaces: package/import/interface syntax highlights
+    -- well as Java. Avoid cpp here — clangd would attach and flag every
+    -- HIDL construct as a C++ error. Use "cpp" instead if a project's .hal
+    -- files are actually C++ headers.
+    hal = "java",
   },
   pattern = {
     -- *.kconfig is a Kconfig file in any letter case (foo.kconfig, FOO.KCONFIG).
