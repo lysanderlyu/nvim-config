@@ -31,7 +31,7 @@ return {
         "vimls",                    -- vimls
         "pyright",                  -- Python
         "bashls",                   -- Bash
-        "jdtls",                    -- Java
+        -- "jdtls",                    -- Java (disabled)
         "lua_ls",                   -- Lua
         "jsonls",                   -- JSON
         "yamlls",                   -- yaml
