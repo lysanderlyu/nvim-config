@@ -91,6 +91,65 @@ local function snapshot_head(root, rel, dest)
   return unpacked.code == 0
 end
 
+---Keep the three folder panes on the same rows. Folder sessions render one row
+---sequence into left/gutter/right buffers, so native `scrollbind` can sync the
+---views (and `cursorbind` the two focusable panes) for wheel and j/k scrolling.
+---The plugin's render only restores the source windows' cursor, so the gutter
+---is realigned to the left pane after every render (refresh/filter/fold).
+---@param session table Folder session returned by diffbandit.folder_diff
+function M.bind_panes(session)
+  if not session or session.disposed or session._panes_bound then
+    return
+  end
+  session._panes_bound = true
+  for _, win in ipairs({ session.left_win, session.right_win }) do
+    if win and vim.api.nvim_win_is_valid(win) then
+      vim.wo[win].scrollbind = true
+      vim.wo[win].cursorbind = true
+    end
+  end
+  if session.gutter_win and vim.api.nvim_win_is_valid(session.gutter_win) then
+    vim.wo[session.gutter_win].scrollbind = true
+  end
+
+  -- A file diff opened from the folder starts its tab by splitting a bound
+  -- pane, so its windows inherit scrollbind/cursorbind. File diffs keep
+  -- DiffBandit's independent-pane scrolling: clear the inherited options.
+  local open_file_diff = session.open_file_diff
+  if type(open_file_diff) == "function" then
+    session.open_file_diff = function(self, row, context, ...)
+      local child, err = open_file_diff(self, row, context, ...)
+      if child and child.tabpage and vim.api.nvim_tabpage_is_valid(child.tabpage) then
+        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(child.tabpage)) do
+          vim.wo[win].scrollbind = false
+          vim.wo[win].cursorbind = false
+        end
+      end
+      return child, err
+    end
+  end
+
+  local render = session.render
+  session.render = function(self, ...)
+    render(self, ...)
+    if self.disposed
+        or not (self.left_win and vim.api.nvim_win_is_valid(self.left_win))
+        or not (self.gutter_win and vim.api.nvim_win_is_valid(self.gutter_win)) then
+      return
+    end
+    local ok, view = pcall(vim.api.nvim_win_call, self.left_win, vim.fn.winsaveview)
+    if not ok or not view then
+      return
+    end
+    local max_line = vim.api.nvim_buf_line_count(self.gutter_buf)
+    local topline = math.max(1, math.min(view.topline or 1, max_line))
+    pcall(vim.api.nvim_win_call, self.gutter_win, function()
+      vim.api.nvim_win_set_cursor(0, { topline, 0 })
+      vim.cmd("normal! zt")
+    end)
+  end
+end
+
 ---Open DiffBanditFolderDiff for one folder: HEAD snapshot on the left, working
 ---tree on the right.
 ---@param root string repo root (normalized)
@@ -138,6 +197,8 @@ function M.open(root, rel)
     pcall(vim.fn.delete, dest, "rf")
     return false, err or "DiffBandit: no folder diff"
   end
+
+  M.bind_panes(session)
 
   local cleaned = false
   local dispose = session.dispose
