@@ -45,7 +45,9 @@ return {
       -- :DiffBanditGit shows the repo's changes as a folder overview (HEAD
       -- snapshot left, working tree right) instead of jumping into the first
       -- changed file's diff. The nearest repo of the current buffer is used,
-      -- like <leader>gS; file rows open the regular child file diff.
+      -- like <leader>gS; file rows open DiffBandit's git file view against the
+      -- editable working tree, so hunks can be applied with <leader>dg /
+      -- <leader>dp (aliases for the direction-aware apply actions).
       vim.api.nvim_create_user_command("DiffBanditGit", function(opts)
         if #opts.fargs > 0 then
           vim.notify(

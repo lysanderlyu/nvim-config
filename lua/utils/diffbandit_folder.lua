@@ -490,6 +490,149 @@ function M.git_overview_trees(root)
   return left, right, cleanup
 end
 
+---Open one overview row in DiffBandit's own git file view: HEAD on the left,
+---the editable working-tree file on the right. Hunk actions write the real
+---worktree, and `<<` / `<Tab>` write the index, so the file can be resolved
+---without leaving the view.
+---@param root string repo root
+---@param folder_session table owning DiffBandit folder session
+---@param row table DiffBandit folder row
+---@return table|nil session
+local function open_diffbandit_file_diff(root, folder_session, row)
+  local rel = row.rel
+  local abs_path = vim.fs.normalize(root .. "/" .. rel)
+
+  -- <Space> is the leader. DiffBandit binds toggle-stage to <Space> with
+  -- nowait, which would swallow <leader>dg / <leader>dp, so move that action
+  -- to <Tab> for this view (the folder view already moves its <Space> key).
+  -- The session keeps this config object, so refreshes keep the new key.
+  local state = require("diffbandit.state")
+  local previous_config = state._config
+  local config = vim.deepcopy(previous_config)
+  config.actions = config.actions or {}
+  config.actions.keys = config.actions.keys or {}
+  config.actions.keys.toggle_stage = "<Tab>"
+  state._config = config
+  local opened, session, err = pcall(require("diffbandit").git_file, abs_path, {
+    root = root,
+    mode = "all", -- HEAD vs working tree (same sides as the overview)
+    base = "HEAD",
+  })
+  state._config = previous_config
+  if not opened then
+    vim.notify("DiffBandit: " .. tostring(session), vim.log.levels.WARN)
+    return nil
+  end
+  if not session then
+    vim.notify("DiffBandit: " .. tostring(err), vim.log.levels.WARN)
+    return nil
+  end
+
+  -- Hunk actions write the worktree file directly, so mirror the result into
+  -- the overview's snapshot and re-render it; otherwise the folder keeps the
+  -- markers from when it was opened.
+  local function sync_overview()
+    if not (folder_session and not folder_session.disposed and folder_session.right_root) then
+      return
+    end
+    local dest = folder_session.right_root .. "/" .. rel
+    local stat = uv.fs_lstat(abs_path)
+    if not stat then
+      pcall(vim.fn.delete, dest)
+    elseif stat.type == "link" then
+      write_bytes(dest, uv.fs_readlink(abs_path) or "")
+    else
+      local data = read_bytes(abs_path)
+      if data then
+        -- Same normalization the initial snapshot used (CRLF -> LF for paths
+        -- git treats as text), so the overview keeps marking rows correctly.
+        data = clean_worktree(data, text_attrs(root, { rel })[rel])
+        write_bytes(dest, data)
+      end
+    end
+    pcall(function()
+      folder_session:refresh()
+    end)
+  end
+
+  for _, method in ipairs({
+    "apply_left_hunk",
+    "apply_right_hunk",
+    "toggle_stage_hunk",
+    "stage_hunk",
+    "unstage_hunk",
+    "discard_hunk",
+    "undo_action",
+  }) do
+    local original = session[method]
+    if type(original) == "function" then
+      session[method] = function(self, ...)
+        local result = original(self, ...)
+        sync_overview()
+        return result
+      end
+    end
+  end
+
+  -- DiffBandit renders its panes itself, so `:diffget` / `:diffput` cannot run
+  -- here. Map the same keys to the direction-aware hunk action instead:
+  -- get = other side -> focused side, put = focused side -> other side.
+  local function focused_side()
+    local buf = vim.api.nvim_get_current_buf()
+    if buf == session.right_buf then
+      return "right"
+    elseif buf == session.left_buf then
+      return "left"
+    end
+  end
+  local function get_hunk()
+    local side = focused_side()
+    if side == "right" then
+      session:apply_left_hunk() -- HEAD -> working tree
+    elseif side == "left" then
+      session:apply_right_hunk() -- working tree -> index
+    end
+  end
+  local function put_hunk()
+    local side = focused_side()
+    if side == "right" then
+      session:apply_right_hunk() -- working tree -> index
+    elseif side == "left" then
+      session:apply_left_hunk() -- HEAD -> working tree
+    end
+  end
+  local function bind_aliases()
+    for _, buf in ipairs({ session.left_buf, session.right_buf }) do
+      if buf and vim.api.nvim_buf_is_valid(buf) then
+        vim.keymap.set("n", "<leader>dg", get_hunk, {
+          buffer = buf,
+          silent = true,
+          desc = "DiffBandit: get other side's hunk",
+        })
+        vim.keymap.set("n", "<leader>dp", put_hunk, {
+          buffer = buf,
+          silent = true,
+          desc = "DiffBandit: put hunk to other side",
+        })
+      end
+    end
+  end
+  bind_aliases()
+
+  -- An action refreshes the session and may swap in a fresh right buffer;
+  -- rebind the aliases whenever that happens.
+  local replace_sources = session.replace_sources
+  if type(replace_sources) == "function" then
+    session.replace_sources = function(self, ...)
+      local result = replace_sources(self, ...)
+      bind_aliases()
+      return result
+    end
+  end
+
+  return session
+end
+
 ---Open the Git overview for the nearest repo of the current buffer: HEAD on
 ---the left, the working tree on the right, changed files only.
 ---@return boolean ok
@@ -507,7 +650,19 @@ function M.open_git()
   end
 
   local diffbandit = require("diffbandit")
-  local ok, session, err = pcall(diffbandit.folder_diff, left, right)
+  local ok, session, err = pcall(diffbandit.folder_diff, left, right, {
+    -- The default child view compares the two temp copies and is read-only.
+    -- Open the selected file as a real DiffBandit git file session instead,
+    -- whose right side is the editable worktree file.
+    open_file_diff = function(folder_session, row)
+      local opened, child = pcall(open_diffbandit_file_diff, root, folder_session, row)
+      if not opened then
+        vim.notify("DiffBandit: " .. tostring(child), vim.log.levels.WARN)
+        return nil
+      end
+      return child
+    end,
+  })
   if not ok then
     pcall(cleanup)
     return false, tostring(session)

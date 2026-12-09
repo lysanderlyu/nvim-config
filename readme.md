@@ -256,7 +256,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>gs` | 打开 Git status, 可git add 和checkout 和reset |
 | `<leader>go` | Git 状态总览窗口；`<C-g>s` stage 当前文件，`<C-g>u` unstage 当前文件，`<C-g>x` checkout 当前文件（不关闭窗口，均只作用于光标下文件）；Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径（Tab 多选时复制全部选中文件），Ctrl+o 用系统应用打开 |
 | `<leader>gb` | Git 分支切换窗口 |
-| `<leader>gS` | Git stash 当前文件 |
+| `<leader>gS` | 以 DiffBandit 文件夹视图查看当前仓库改动（HEAD ↔ 工作区）；回车打开 DiffBandit 的文件 diff（左侧 HEAD，右侧可直接编辑的工作区文件），用 `<leader>dg`/`<leader>dp` 或 `>>`/`<<` 应用当前 hunk |
+| `<leader>gz` | Git stash 当前文件 |
 | `<leader>gSa` | Git stash 所有 |
 | `<leader>gSp` | Git stash pop 恢复最近一次暂存 |
 | `<leader>gcm` | Git commit 弹出提交窗口|

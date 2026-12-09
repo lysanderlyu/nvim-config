@@ -95,9 +95,13 @@ return {
         vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
           group = vim.api.nvim_create_augroup("FugitiveLineCommitCR", { clear = true }),
           callback = function(ev)
-            -- Defer until fugitive finishes setting filetype / b:fugitive_type
+            -- Defer until fugitive finishes setting filetype / b:fugitive_type.
+            -- The buffer may already be gone by then (DiffBandit wipes its
+            -- scratch buffers quickly).
             vim.schedule(function()
-              if vim.bo[ev.buf].buftype ~= "" or is_fugitive_buf(ev.buf) then
+              if not vim.api.nvim_buf_is_valid(ev.buf)
+                  or vim.bo[ev.buf].buftype ~= ""
+                  or is_fugitive_buf(ev.buf) then
                 return
               end
               vim.keymap.set("n", "<C-CR>", open_line_commit, {
