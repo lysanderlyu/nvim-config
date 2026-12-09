@@ -116,6 +116,16 @@ vim.keymap.set("n", "<leader>gb", function()
   builtin.git_branches({ cwd = cwd })
 end, vim.tbl_extend("force", opts, { desc = "Git branches (nearest repo)" }))
 
+-- Toggle the repo's Git changes as a DiffBanditFolder overview: HEAD snapshot
+-- on the left, working tree on the right, file rows open child diffs. The
+-- nearest repo of the current file is used, like <leader>go/gs/gd.
+vim.keymap.set("n", "<leader>gS", function()
+  local ok, err = require("utils.diffbandit_folder").toggle_git()
+  if not ok and err then
+    vim.notify(err, vim.log.levels.WARN)
+  end
+end, vim.tbl_extend("force", opts, { desc = "DiffBandit: toggle Git folder overview (nearest repo)" }))
+
 -- Others
 vim.keymap.set("n", "<leader>km", builtin.keymaps, opts)
 vim.keymap.set("n", "<leader>cm", builtin.commands, opts)

@@ -42,6 +42,28 @@ return {
         require("utils.diffbandit_marks").clear()
       end, { desc = "DiffBandit: clear the nvim-tree A/B marks" })
 
+      -- :DiffBanditGit shows the repo's changes as a folder overview (HEAD
+      -- snapshot left, working tree right) instead of jumping into the first
+      -- changed file's diff. The nearest repo of the current buffer is used,
+      -- like <leader>gS; file rows open the regular child file diff.
+      vim.api.nvim_create_user_command("DiffBanditGit", function(opts)
+        if #opts.fargs > 0 then
+          vim.notify(
+            "DiffBanditGit: flags and pathspecs are not supported by the folder overview",
+            vim.log.levels.WARN
+          )
+          return
+        end
+        local ok, err = require("utils.diffbandit_folder").open_git()
+        if not ok and err then
+          vim.notify(err, vim.log.levels.WARN)
+        end
+      end, {
+        nargs = "*",
+        force = true,
+        desc = "DiffBandit: git changes as a folder overview",
+      })
+
       -- Folder sessions opened outside utils.diffbandit_folder (e.g. the
       -- :DiffBanditFolderDiff command) get the same scroll-synced panes.
       vim.api.nvim_create_autocmd("BufWinEnter", {

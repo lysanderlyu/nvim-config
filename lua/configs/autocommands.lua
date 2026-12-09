@@ -10,8 +10,8 @@ vim.api.nvim_create_autocmd("BufWritePost", {
 vim.api.nvim_create_autocmd("FileType", {
   pattern = "fugitive",
   callback = function()
-    -- gS = stash file under cursor
-    vim.keymap.set("n", "<leader>gS", function()
+    -- gz = stash file under cursor (gS is the DiffBandit Git overview)
+    vim.keymap.set("n", "<leader>gz", function()
       local file = vim.fn.expand("<cfile>")
       if file == "" then return end
       local escaped_file = vim.fn.fnameescape(file)
