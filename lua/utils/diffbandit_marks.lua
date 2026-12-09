@@ -2,10 +2,10 @@
 --
 -- Press `b` in the tree to put the node under the cursor into slot A, then
 -- `b` on a second node to put it into slot B. The slots are rendered as A/B
--- signs by utils.diffbandit_marks_decorator, and :DiffBanditMarked diffs the
--- two marked paths with DiffBandit (folders -> folder diff, files -> file
--- diff). Marking a third path keeps A and replaces B; pressing `b` on a
--- marked node clears its slot.
+-- signs by utils.diffbandit_marks_decorator, and `D` in the tree (or
+-- :DiffBanditMarked) diffs the two marked paths with DiffBandit (folders ->
+-- folder diff, files -> file diff). Marking a third path keeps A and replaces
+-- B; pressing `b` on a marked node clears its slot.
 local M = {}
 
 M.a = nil
