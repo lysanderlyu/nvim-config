@@ -112,6 +112,10 @@ function M.bind_panes(session)
     vim.wo[session.gutter_win].scrollbind = true
   end
 
+  -- File rows open an editable detail when the file exists on both sides.
+  -- Must run before the scrollbind wrapper below captures the opener.
+  require("utils.diffbandit_detail").attach_folder(session)
+
   -- A file diff opened from the folder starts its tab by splitting a bound
   -- pane, so its windows inherit scrollbind/cursorbind. File diffs keep
   -- DiffBandit's independent-pane scrolling: clear the inherited options.
@@ -676,6 +680,9 @@ function M.open_git()
     return false, err or "DiffBandit: no folder diff"
   end
 
+  -- Git overview rows use the Git file view (staging-aware); keep
+  -- bind_panes from swapping in the generic two-file opener.
+  session._custom_detail = true
   M.bind_panes(session)
 
   local title = string.format("DiffBandit Git: %s (HEAD ↔ working tree)", vim.fn.fnamemodify(root, ":~"))

@@ -91,7 +91,9 @@ function M.diff()
   if a_dir then
     ok, err = pcall(require("diffbandit").folder_diff, M.a, M.b)
   else
-    ok, err = pcall(require("diffbandit").files, M.a, M.b)
+    -- Editable detail session: edit the B file and apply hunks with
+    -- <leader>dg / <leader>dp (utils.diffbandit_detail).
+    ok, err = pcall(require("utils.diffbandit_detail").open_pair, M.a, M.b)
   end
   if not ok then
     vim.notify("DiffBandit: " .. tostring(err), vim.log.levels.ERROR)

@@ -310,6 +310,9 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `s` | 切换状态过滤 |
 | `q` | 关闭对比 |
 
+文件对比（详情）里，右侧是真实文件缓冲区，可直接编辑；`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）把当前 hunk 从一侧复制到另一侧并写盘：
+`dg` 从另一侧取到当前侧，`dp` 把当前侧推到另一侧。文件只有一侧存在时仍使用只读的默认详情视图。
+
 > `:DiffBanditFolderDiff {left} {right}` 只能对比本地路径。需要对比远程主机目录时，先用 `sshfs user@host:/path ~/mnt/remote` 挂载远程目录，或先 `rsync -a --delete user@host:/path/ /tmp/remote-snapshot/` 同步一份快照，再对本地副本做文件夹对比。
 
 在 Git Status 界面时：<leader>gs 打开Git Status的交互界面时的快捷键

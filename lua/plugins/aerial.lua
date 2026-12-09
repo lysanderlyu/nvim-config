@@ -53,8 +53,8 @@ return {
         if not vim.api.nvim_buf_is_valid(bufnr) then
           return false
         end
-        -- DiffBandit's editable file view uses the real worktree buffer; an
-        -- auto outline would split its curated diff layout.
+        -- DiffBandit's editable file views use the real file buffer; an auto
+        -- outline would split their curated diff layout.
         if vim.t.diffbandit_file_detail then
           return false
         end
