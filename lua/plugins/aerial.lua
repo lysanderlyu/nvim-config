@@ -53,6 +53,11 @@ return {
         if not vim.api.nvim_buf_is_valid(bufnr) then
           return false
         end
+        -- DiffBandit's editable file view uses the real worktree buffer; an
+        -- auto outline would split its curated diff layout.
+        if vim.t.diffbandit_file_detail then
+          return false
+        end
         local name = vim.api.nvim_buf_get_name(bufnr)
         if name == "" or vim.fn.isdirectory(name) == 1 then
           return false
