@@ -18,7 +18,7 @@ return {
           view = "cmdline_popup",
           opts = {
             position = { row = 5, col = "50%" },
-            size = { width = 60, height = "auto" },
+            size = { width = 90, height = "auto" },
           },
         },
         messages = {
