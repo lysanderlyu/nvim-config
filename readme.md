@@ -295,6 +295,22 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 > `]h` / `[h` 是 buffer-local 映射，在 `:Gdiffsplit`、Diffview、DiffBandit 的差异窗口里同样可用。注意 `]c` / `[c` 被 treesitter 占用为 class 跳转，不是差异点跳转。
 
+#### DiffBandit 视图
+
+文件夹对比（nvim-tree 目录上的 `gd`，或用 `b` 标记 A/B 后的 `:DiffBanditMarked`）打开后的快捷键：
+
+| 快捷键 | 功能 |
+|--------|------|
+| `<CR>` / `o` | 打开选中的文件对比，或展开/折叠目录 |
+| `<Tab>` / `za` | 展开/折叠目录（`<Space>` 是 leader，视图内改由 `<Tab>` 触发展开，`za` 同样可用） |
+| `zR` / `zM` | 全部展开 / 全部折叠 |
+| `]c` / `[c` | 跳到下一个 / 上一个差异点（视图内为 buffer-local 映射，覆盖 treesitter 的 `]c` / `[c`） |
+| `R` | 重新扫描并刷新对比 |
+| `s` | 切换状态过滤 |
+| `q` | 关闭对比 |
+
+> `:DiffBanditFolderDiff {left} {right}` 只能对比本地路径。需要对比远程主机目录时，先用 `sshfs user@host:/path ~/mnt/remote` 挂载远程目录，或先 `rsync -a --delete user@host:/path/ /tmp/remote-snapshot/` 同步一份快照，再对本地副本做文件夹对比。
+
 在 Git Status 界面时：<leader>gs 打开Git Status的交互界面时的快捷键
 
 | 快捷键 | 功能 |
@@ -387,6 +403,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `gl` | Git log 查看光标下文件或目录的提交历史（自动定位最近仓库 / 软链接真实路径）；Enter 打开该文件 diff，Ctrl+Enter 打开整个 commit |
 | `go` | Git status 查看光标下目录（文件则取其父目录）的变更，与 `<leader>go` 同一窗口；仅列出该目录下的文件（自动定位最近仓库 / 软链接真实路径）；Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径（Tab 多选时复制全部选中文件），Ctrl+o 用系统应用打开 |
 | `gd` | 用 DiffBandit 查看光标下节点相对最近仓库的 Git diff：文件打开普通 diff；目录打开递归文件夹视图，左侧为最近提交（HEAD）的文件，右侧为当前工作区文件，改动行在 gutter 标记（自动忽略 `.git` 与 gitignore 路径；自动定位最近仓库 / 软链接真实路径） |
+| `b` | 把光标下的文件/目录标记为 Diff A（第一次按）或 Diff B（第二次按），左侧符号栏显示 `A` / `B`；再按一次取消，已标满时替换 B。标记两个路径后运行 `:DiffBanditMarked` 对比（目录→文件夹对比，文件→文件对比），`:DiffBanditMarkClear` 清除标记 |
 | `C-g s` / `C-g u` | stage / unstage 光标下的文件或目录（目录则作用于其下所有文件；自动定位最近仓库 / 软链接真实路径） |
 | `C-g x` | checkout 光标下的文件或目录，丢弃未暂存的修改 |
 | `sd` | 在光标下的文件夹中搜索子目录；左 30% / 中 20% 目录树 / 右 45% 文件预览。Ctrl+j/k 选择文件，Ctrl+d/u 滚动文件预览，Ctrl+Enter 打开文件，Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径，Ctrl+c 复制文件到系统剪切板，Ctrl+p 粘贴到 nvim-tree，Ctrl+o 用系统应用打开，Ctrl+h/l 折叠/展开目录；Enter 跳转并展开（不切换工作目录） |
@@ -493,6 +510,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 ## 六、自定义命令
 
 - `:D2`：编译当前 D2 文件为 PNG 并打开
+- `:DiffBanditMarked`：对比 nvim-tree 中用 `b` 标记的 A/B 两个路径（目录用文件夹对比，文件用文件对比）
+- `:DiffBanditMarkClear`：清除 nvim-tree 中的 A/B 标记
 - Git / DTB / 对齐命令均绑定快捷键
 
 ---

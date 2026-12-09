@@ -4,6 +4,20 @@ return {
     "kyazdani42/nvim-tree.lua",
     config = function()
       local nvim_tree_api = require("nvim-tree.api")
+      local diff_marks = require("utils.diffbandit_marks")
+      -- Default decorators plus the DiffBandit A/B signs. Ours goes last so
+      -- its sign wins over other signcolumn decorators (e.g. Bookmark).
+      local renderer_decorators = {
+        "Git",
+        "Open",
+        "Hidden",
+        "Modified",
+        "Bookmark",
+        "Diagnostics",
+        "Copied",
+        "Cut",
+        require("utils.diffbandit_marks_decorator"),
+      }
       -- gl: git log (file/dir) for node under cursor — mirrors <leader>gl / <leader>gD for files
       local function git_log_node()
         local api = require("nvim-tree.api")
@@ -635,6 +649,7 @@ return {
           end
           tree_map("gl", git_log_node, "Git Log: File/Dir")
           tree_map("go", git_status_node, "Git Status: Dir")
+          tree_map("b", diff_marks.toggle_under_cursor, "Toggle Diff A/B mark")
           tree_map("gd", git_diff_node, "DiffBandit: Git diff (file/dir)")
           bind_git_node_maps(tree_map)
           tree_map("sd", find_dir_node, "Find Directory ([count]sd = hierarchy level)")
@@ -712,6 +727,7 @@ return {
           vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
           vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
           vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
+          vim.keymap.set('n', 'b', diff_marks.toggle_under_cursor, opts('Toggle Diff A/B mark'))
           bind_git_node_maps(function(lhs, rhs, desc)
             vim.keymap.set('n', lhs, rhs, opts(desc))
           end)
@@ -753,6 +769,7 @@ return {
 
         hijack_cursor = true,
         renderer = {
+          decorators = renderer_decorators,
           indent_markers = { enable = true },
           highlight_opened_files = "icon",
           icons = {
@@ -818,6 +835,7 @@ return {
               enable = false,
             },
             renderer = {
+              decorators = renderer_decorators,
               group_empty = true,
               root_folder_label = false,
               indent_width = 1,
@@ -910,6 +928,7 @@ return {
             vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
             vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
             vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
+            vim.keymap.set('n', 'b', diff_marks.toggle_under_cursor, opts('Toggle Diff A/B mark'))
             vim.keymap.set('n', 'sd', find_dir_node, opts('Find Directory ([count]sd = hierarchy level)'))
             vim.keymap.set('n', 'sD', find_dir_node_from_yank, opts('Find Directory (yank) ([count]sD)'))
             vim.keymap.set('n', 'ss', search_unnamed_node, opts('Search yank ([count]ss = hierarchy level)'))
@@ -949,6 +968,7 @@ return {
           hijack_cursor = true,
 
           renderer = {
+            decorators = renderer_decorators,
             indent_markers = { enable = true },
             highlight_opened_files = "icon",
             icons = {
