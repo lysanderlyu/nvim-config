@@ -59,6 +59,35 @@ vim.keymap.set("n", "<leader>;l", ":!./build.sh<CR>", { noremap = true, silent =
 -- for remove the \r character
 vim.keymap.set("n", "<leader>;r", ":%s/\\r//g<CR>", { noremap = true, silent = true })
 
+-- Diff the two file windows in the current tab with DiffBandit. Left/top is
+-- the base side, right/bottom the working side.
+vim.keymap.set("n", "<leader>;d", function()
+  local wins = {}
+  for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    local name = vim.api.nvim_buf_get_name(buf)
+    if vim.bo[buf].buftype == "" and name ~= "" and vim.fn.isdirectory(name) == 0 then
+      wins[#wins + 1] = { win = win, pos = vim.api.nvim_win_get_position(win) }
+    end
+  end
+  if #wins ~= 2 then
+    vim.notify("DiffBandit: need exactly two file windows", vim.log.levels.WARN)
+    return
+  end
+  table.sort(wins, function(a, b)
+    if a.pos[1] ~= b.pos[1] then
+      return a.pos[1] < b.pos[1]
+    end
+    return a.pos[2] < b.pos[2]
+  end)
+  local left = vim.api.nvim_win_get_buf(wins[1].win)
+  local right = vim.api.nvim_win_get_buf(wins[2].win)
+  local session, err = require("diffbandit").buffers(left, right)
+  if not session then
+    vim.notify("DiffBandit: " .. tostring(err or "no diff"), vim.log.levels.WARN)
+  end
+end, vim.tbl_extend("force", opts, { desc = "DiffBandit: diff the two file windows" }))
+
 -- for register + shortcut
 -- Function: Yank N lines into system clipboard
 local function yank_n_lines()
@@ -115,6 +144,17 @@ vim.keymap.set("n", "<leader>gb", function()
   end
   builtin.git_branches({ cwd = cwd })
 end, vim.tbl_extend("force", opts, { desc = "Git branches (nearest repo)" }))
+
+-- DiffBandit Git diff for the current file (HEAD vs the editable working
+-- tree). Replaces fugitive's Gvdiffsplit mapping.
+vim.keymap.set("n", "<leader>gd", function()
+  local name = vim.api.nvim_buf_get_name(0)
+  if vim.bo.buftype ~= "" or name == "" or vim.fn.filereadable(name) ~= 1 then
+    vim.notify("DiffBandit: current buffer is not a file", vim.log.levels.WARN)
+    return
+  end
+  vim.cmd("DiffBanditGitCurrent")
+end, vim.tbl_extend("force", opts, { desc = "DiffBandit: Git diff for current file" }))
 
 -- Toggle the repo's Git changes as a DiffBanditFolder overview: HEAD snapshot
 -- on the left, working tree on the right. File rows open DiffBandit's git file
