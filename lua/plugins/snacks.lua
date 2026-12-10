@@ -323,26 +323,6 @@ return {
         end
         Snacks.picker.git_log(opts)
       end, desc = "Git Log → Show Diff" },
-      { "<leader>gL", function()
-        local git = require("utils.git")
-        local file = vim.api.nvim_buf_get_name(0)
-        local info = git.nearest({ start = file })
-        if not info then
-          return
-        end
-        git.detect(info)
-        local opts = vim.deepcopy(git_log_light_preview)
-        opts.cwd = info.root
-        opts.title = "Git Log Line: " .. vim.fn.fnamemodify(info.root, ":t")
-        -- git_log_line passes the buffer name (symlink) to `-L`; use realpath.
-        local rel = git.relpath(info, file)
-        if rel then
-          opts.cmd_args = { "-L", string.format("%d,+1:%s", vim.fn.line("."), rel) }
-          Snacks.picker.git_log(opts)
-        else
-          Snacks.picker.git_log_line(opts)
-        end
-      end, desc = "Git Log Line" },
       -- Grep
       { "<leader>sb", function()
         local yank = vim.fn.getreg('"')

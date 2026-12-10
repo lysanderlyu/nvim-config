@@ -264,7 +264,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>gp` | Git pull 拉取当前分支最新提交|
 | `<leader>gP` | Git push 推送当前分支到Origin仓库 |
 | `<leader>gl` | Git log 列表浏览模式查看 Git log（自动定位最近仓库） |
-| `<leader>gL` | Git log 查看当前行的提交历史（自动定位最近仓库） |
+| `<leader>gL` | 用 DiffBanditGitLog 查看当前文件（或目录）的提交历史（自动定位最近仓库；Enter 在 DiffBandit 中以该文件/目录为范围查看 commit）。在 nvim-tree 中跟随光标下节点；显示 log 期间暂时关闭 Aerial，关闭 log 后自动恢复 |
 | `<leader>gbl` | Git blame 在文件侧边显示当前文件的Git blame信息 |
 | `<C-CR>` | 普通文件中：打开当前行最近一次变更对应的 commit（新标签页）；Fugitive 界面内仍使用原生回车跳转 |
 | `<leader>ga` | Git add Git添加当前文件 |
@@ -405,6 +405,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `Y` | 复制当前文件相对路径 |
 | `gy` | 复制当前文件绝对路径 |
 | `gl` | Git log 查看光标下文件或目录的提交历史（自动定位最近仓库 / 软链接真实路径）；Enter 打开该文件 diff，Ctrl+Enter 打开整个 commit |
+| `gL` | 用 DiffBanditGitLog 查看光标下文件或目录的提交历史（同样自动定位最近仓库 / 软链接真实路径，文件会跟随重命名）；Enter 在 DiffBandit 中以该文件/目录为范围查看 commit。显示 log 期间会暂时关闭 Aerial，关闭 log 后自动恢复 |
 | `go` | Git status 查看光标下目录（文件则取其父目录）的变更，与 `<leader>go` 同一窗口；仅列出该目录下的文件（自动定位最近仓库 / 软链接真实路径）；Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径（Tab 多选时复制全部选中文件），Ctrl+o 用系统应用打开 |
 | `gd` | 用 DiffBandit 查看光标下节点相对最近仓库的 Git diff：文件打开普通 diff；目录打开递归文件夹视图，左侧为最近提交（HEAD）的文件，右侧为当前工作区文件，改动行在 gutter 标记（自动忽略 `.git` 与 gitignore 路径；自动定位最近仓库 / 软链接真实路径） |
 | `b` | 把光标下的文件/目录标记为 Diff A（第一次按）或 Diff B（第二次按），左侧符号栏显示 `A` / `B`；再按一次取消，已标满时替换 B。标记两个路径后运行 `:DiffBanditMarked` 对比（目录→文件夹对比，文件→文件对比），`:DiffBanditMarkClear` 清除标记 |

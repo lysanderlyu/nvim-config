@@ -128,6 +128,31 @@ vim.keymap.set("n", "<leader>gS", function()
   end
 end, vim.tbl_extend("force", opts, { desc = "DiffBandit: toggle Git folder overview (nearest repo)" }))
 
+-- DiffBanditGitLog for the current file/directory (this key used to be the
+-- line-history picker). In nvim-tree it follows the node under the cursor,
+-- matching the tree's plain gL.
+vim.keymap.set("n", "<leader>gL", function()
+  local gitlog = require("utils.gitlog")
+  local scope
+  if vim.bo.filetype == "NvimTree" then
+    local ok, api = pcall(require, "nvim-tree.api")
+    local node = ok and api.tree.get_node_under_cursor()
+    if node and node.absolute_path then
+      scope = gitlog.scope_for_path(node.absolute_path, { is_dir = node.type == "directory" })
+    end
+  else
+    -- Works from the file window and from a sidebar/outline (Aerial), which
+    -- has no path of its own; then the main window's file is used.
+    local path = gitlog.current_file_path()
+    if path then
+      scope = gitlog.scope_for_path(path)
+    else
+      scope = gitlog.scope_for_path(vim.uv.cwd() or vim.fn.getcwd(), { is_dir = true })
+    end
+  end
+  gitlog.open_diffbandit(scope)
+end, vim.tbl_extend("force", opts, { desc = "DiffBandit: Git log for current file/dir" }))
+
 -- Others
 vim.keymap.set("n", "<leader>km", builtin.keymaps, opts)
 vim.keymap.set("n", "<leader>cm", builtin.commands, opts)

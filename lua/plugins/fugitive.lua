@@ -33,7 +33,6 @@ return {
         vim.keymap.set("n", "<leader>gSp", ":Git stash pop<CR>")           -- git stash pop
         vim.keymap.set("n", "<leader>gcm", ":Git commit<CR>")    -- commit
         vim.keymap.set("n", "<leader>gp", ":Git pull<CR>")      -- push
-        vim.keymap.set("n", "<leader>gL", ":Git log --graph -1000<CR>")       -- log
         vim.keymap.set("n", "<leader>gLa", ":Git log --graph --all -1000<CR>")       -- log
         vim.keymap.set("n", "<leader>gbl", ":Git blame<CR>")     -- blame
 

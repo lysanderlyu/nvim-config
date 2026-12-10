@@ -18,63 +18,34 @@ return {
         "Cut",
         require("utils.diffbandit_marks_decorator"),
       }
+      -- Resolve a tree node to a git scope: repo root, its repo-relative path,
+      -- dir/file kind, and the history pathspec (files use their historical
+      -- names so renames are included without --follow).
+      local function node_git_scope(node)
+        local path = node and node.absolute_path
+        if not path then
+          return nil
+        end
+        return require("utils.gitlog").scope_for_path(path, {
+          is_dir = node.type == "directory",
+        })
+      end
+
       -- gl: git log (file/dir) for node under cursor — mirrors <leader>gl / <leader>gD for files
       local function git_log_node()
         local api = require("nvim-tree.api")
-        local node = api.tree.get_node_under_cursor()
-        local path = node and node.absolute_path
-        if not path then
+        local scope = node_git_scope(api.tree.get_node_under_cursor())
+        if not scope then
           return
         end
-
-        local git_util = require("utils.git")
-        -- Follow soft links so a linked file/dir uses the target's git repo.
-        local real = git_util.realpath(path) or path
-        local is_dir = node.type == "directory" or vim.fn.isdirectory(real) == 1
-        local base = is_dir and real or vim.fn.fnamemodify(real, ":h")
-
-        -- Walk upward from this node and choose the nearest enclosing repo.
-        local repo = git_util.nearest({ start = real })
-        if not repo then
-          return
-        end
-        local root = repo.root
-        -- fugitive_dir, not repo.gitdir: an external git dir (--separate-git-dir)
-        -- has no core.worktree, so a URL built from it makes fugitive bail.
-        local gitdir = git_util.fugitive_dir(repo)
-
-        -- Let git report the repo-relative location: --show-toplevel is
-        -- symlink-resolved, so comparing it against the tree path fails
-        -- whenever any component is a symlink. Empty when `base` is a
-        -- repo-relative path for the selected node.
-        local prefix_out = vim.fn.systemlist({
-          "git", "-C", base, "rev-parse", "--show-prefix",
-        })
-        local prefix = (vim.v.shell_error == 0 and prefix_out[1]) or ""
-
-        local rel
-        if is_dir then
-          rel = prefix ~= "" and (prefix:gsub("/$", "")) or "."
-        else
-          rel = git_util.relpath(repo, real)
-          if not rel or rel == "" then
-            vim.notify("File is not tracked by Git", vim.log.levels.ERROR)
-            return
-          end
-        end
-
-        -- Historical names so the log lists — and the preview diffs — this file
-        -- across renames, without `--follow` (see utils.git.history_pathspec).
-        -- Dirs have no single name to follow.
-        local pathspec = is_dir and { rel } or git_util.history_pathspec(repo, rel)
-        local cmd_args = vim.list_extend({ "--" }, pathspec)
+        local cmd_args = vim.list_extend({ "--" }, scope.pathspec)
 
         Snacks.picker.git_log({
-          cwd = root,
+          cwd = scope.root,
           cmd_args = cmd_args,
           -- Preview scopes to this file/dir (not the whole commit), like <leader>gD
-          pathspec = pathspec,
-          title = "Git Log: " .. (rel == "." and vim.fn.fnamemodify(root, ":t") or rel),
+          pathspec = scope.pathspec,
+          title = "Git Log: " .. (scope.rel == "." and vim.fn.fnamemodify(scope.root, ":t") or scope.rel),
           confirm = function(picker, item)
             picker:close()
             local hash = item.oid or item.commit
@@ -85,9 +56,9 @@ return {
               -- New tab keeps the original tab (and nvim-tree) untouched.
               -- FugitiveFind pins the object to this repo; :Gtabedit would
               -- resolve against whatever repo the current buffer belongs to.
-              local object = is_dir and hash or (hash .. ":" .. rel)
-              vim.cmd("tabedit " .. vim.fn.fnameescape(vim.fn.FugitiveFind(object, gitdir)))
-              if not is_dir then
+              local object = scope.is_dir and hash or (hash .. ":" .. scope.rel)
+              vim.cmd("tabedit " .. vim.fn.fnameescape(vim.fn.FugitiveFind(object, scope.gitdir)))
+              if not scope.is_dir then
                 -- file@commit vs parent(s) — same as picker `git show`
                 -- (Gvdiffsplit <hash> would diff worktree vs commit instead)
                 vim.cmd("Gvdiffsplit!")
@@ -103,7 +74,7 @@ return {
                 return
               end
               vim.schedule(function()
-                vim.cmd("tabedit " .. vim.fn.fnameescape(vim.fn.FugitiveFind(hash, gitdir)))
+                vim.cmd("tabedit " .. vim.fn.fnameescape(vim.fn.FugitiveFind(hash, scope.gitdir)))
               end)
             end,
           },
@@ -120,6 +91,15 @@ return {
             },
           },
         })
+      end
+
+      -- gL: this node's history in DiffBandit's log browser. Enter opens the
+      -- commit as a DiffBandit review, scoped to the same file/dir.
+      local function git_log_node_diffbandit()
+        local api = require("nvim-tree.api")
+        require("utils.gitlog").open_diffbandit(
+          node_git_scope(api.tree.get_node_under_cursor())
+        )
       end
 
       -- Directory of a tree node (folder itself, or the file's parent).
@@ -648,6 +628,7 @@ return {
             })
           end
           tree_map("gl", git_log_node, "Git Log: File/Dir")
+          tree_map("gL", git_log_node_diffbandit, "DiffBandit Git Log: File/Dir")
           tree_map("go", git_status_node, "Git Status: Dir")
           tree_map("b", diff_marks.toggle_under_cursor, "Toggle Diff A/B mark")
           tree_map("D", diff_marks.diff, "Diff marked A/B paths")
@@ -728,6 +709,7 @@ return {
           vim.keymap.set('n', 'Y', api.fs.copy.relative_path, opts('Copy Relative Path'))
           vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
           vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
+          vim.keymap.set('n', 'gL', git_log_node_diffbandit, opts('DiffBandit Git Log: File/Dir'))
           vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
           vim.keymap.set('n', 'b', diff_marks.toggle_under_cursor, opts('Toggle Diff A/B mark'))
           bind_git_node_maps(function(lhs, rhs, desc)
@@ -930,6 +912,7 @@ return {
             vim.keymap.set('n', 'Y', api.fs.copy.relative_path, opts('Copy Relative Path'))
             vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
             vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
+          vim.keymap.set('n', 'gL', git_log_node_diffbandit, opts('DiffBandit Git Log: File/Dir'))
             vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
             vim.keymap.set('n', 'b', diff_marks.toggle_under_cursor, opts('Toggle Diff A/B mark'))
             vim.keymap.set('n', 'sd', find_dir_node, opts('Find Directory ([count]sd = hierarchy level)'))
