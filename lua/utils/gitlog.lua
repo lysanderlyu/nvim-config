@@ -87,6 +87,26 @@ function M.main_win()
   return best or current
 end
 
+---Scope for the whole repository containing `path` (or the cwd): no
+---pathspec, so the log lists every commit in the repo.
+---@param path string|nil
+---@return GitLogScope|nil
+function M.repo_scope(path)
+  local git_util = require("utils.git")
+  local start = (path and path ~= "") and path or (vim.uv and vim.uv.cwd() or vim.fn.getcwd())
+  local repo = git_util.nearest({ start = start })
+  if not repo then
+    return nil
+  end
+  return {
+    root = repo.root,
+    gitdir = git_util.fugitive_dir(repo),
+    is_dir = true,
+    rel = ".",
+    pathspec = {},
+  }
+end
+
 ---Path of the file being edited, even when the current window is a sidebar or
 ---the Aerial outline (whose buffers are unnamed/nofile): in that case use the
 ---main window's buffer instead.
@@ -106,6 +126,91 @@ function M.current_file_path()
     end
   end
   return name ~= "" and name or nil
+end
+
+local REVIEW_HELP_OLD = "<CR> focus diff  ]f/[f files  ]c/[c hunks  q close"
+local REVIEW_HELP_NEW = "<CR> focus diff  C file list  ]f/[f files  ]c/[c hunks  q close"
+
+---@param details table|nil
+local function patch_review_help(details)
+  if type(details) ~= "table" then
+    return
+  end
+  local help = details.help
+  if type(help) ~= "string" or help == "" then
+    return
+  end
+  if help == REVIEW_HELP_OLD then
+    details.help = REVIEW_HELP_NEW
+  elseif not help:find("C file list", 1, true) then
+    details.help = help .. "  C file list"
+  end
+end
+
+---DiffBandit's review hint omits its own focus_panel key (C), which leaves
+---you in the diff after <CR> with no visible way back to the file list. Add
+---the key to the hint and re-render the panel.
+---@param session table
+function M.add_review_hint(session)
+  if not (session and session.panel_details) then
+    return
+  end
+  patch_review_help(session.panel_details)
+  if session.panel and session.panel.details and session.panel.details ~= session.panel_details then
+    patch_review_help(session.panel.details)
+  end
+  if session.panel and session.panel.commit_buf and vim.api.nvim_buf_is_valid(session.panel.commit_buf) then
+    local ok, panel_mod = pcall(require, "diffbandit.panel")
+    if ok and type(panel_mod.render_commit) == "function" then
+      pcall(panel_mod.render_commit, session)
+    end
+  end
+end
+
+---DiffBandit binds toggle-stage to <Space> with nowait even in read-only
+---review sessions. There the action is useless and it swallows the leader
+---(<Space> here), so give the session a private config without that key and
+---rebuild the mappings.
+---@param session table
+function M.free_review_stage_key(session)
+  if not (session and session.config) then
+    return
+  end
+  local old = session.config
+  local old_panel = ((old.git or {}).panel or {}).keys or {}
+  local old_panel_stage = old_panel.toggle_stage
+
+  -- Session.start keeps the shared state._config; copy before changing.
+  local config = vim.deepcopy(old)
+  config.actions = config.actions or {}
+  config.actions.keys = config.actions.keys or {}
+  config.actions.keys.toggle_stage = false
+  config.git = config.git or {}
+  config.git.panel = config.git.panel or {}
+  config.git.panel.keys = config.git.panel.keys or {}
+  config.git.panel.keys.toggle_stage = false
+  session.config = config
+
+  -- Diff-buffer maps are tracked by the session, so clearing and re-running
+  -- setup drops the stage key (and keeps everything else).
+  if type(session.clear_keymaps) == "function" then
+    session:clear_keymaps()
+  end
+  if type(session.setup_keymaps) == "function" then
+    session:setup_keymaps()
+  end
+
+  -- The file list's maps live outside the session's tracked keymaps.
+  local nav_buf = session.panel and session.panel.nav_buf
+  if nav_buf and vim.api.nvim_buf_is_valid(nav_buf) then
+    if old_panel_stage and old_panel_stage ~= "" then
+      pcall(vim.keymap.del, "n", old_panel_stage, { buffer = nav_buf })
+    end
+    local ok, panel_mod = pcall(require, "diffbandit.panel")
+    if ok and type(panel_mod.setup_keymaps) == "function" then
+      pcall(panel_mod.setup_keymaps, session)
+    end
+  end
 end
 
 ---Open DiffBandit's log browser for `scope` (pathspec-filtered). Hides Aerial

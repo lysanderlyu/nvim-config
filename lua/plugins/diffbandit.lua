@@ -88,6 +88,25 @@ return {
           end)
         end,
       })
+
+      -- Review sessions are read-only but still bind toggle-stage to <Space>
+      -- with nowait, which swallows the leader. Drop that key, and add the
+      -- missing focus_panel hint (C) so the file list is reachable after <CR>.
+      local diffbandit = require("diffbandit")
+      for _, method in ipairs({ "git_commit", "git_compare" }) do
+        local original = diffbandit[method]
+        if type(original) == "function" then
+          diffbandit[method] = function(...)
+            local session, err = original(...)
+            if session then
+              local gitlog = require("utils.gitlog")
+              gitlog.free_review_stage_key(session)
+              gitlog.add_review_hint(session)
+            end
+            return session, err
+          end
+        end
+      end
     end,
   },
 }

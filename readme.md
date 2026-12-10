@@ -264,7 +264,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>gp` | Git pull 拉取当前分支最新提交|
 | `<leader>gP` | Git push 推送当前分支到Origin仓库 |
 | `<leader>gl` | Git log 列表浏览模式查看 Git log（自动定位最近仓库） |
-| `<leader>gL` | 用 DiffBanditGitLog 查看当前文件（或目录）的提交历史（自动定位最近仓库；Enter 在 DiffBandit 中以该文件/目录为范围查看 commit）。在 nvim-tree 中跟随光标下节点；显示 log 期间暂时关闭 Aerial，关闭 log 后自动恢复 |
+| `<leader>gL` | 用 DiffBanditGitLog 查看当前**整个仓库**的提交历史（不限定文件/目录；自动定位最近仓库，在 nvim-tree 中按光标下节点所在仓库；Enter 在 DiffBandit 中查看整个 commit）。显示 log 期间暂时关闭 Aerial，关闭 log 后自动恢复。需要只查看光标下文件/目录的历史时使用 nvim-tree 的 `gL` |
 | `<leader>gbl` | Git blame 在文件侧边显示当前文件的Git blame信息 |
 | `<C-CR>` | 普通文件中：打开当前行最近一次变更对应的 commit（新标签页）；Fugitive 界面内仍使用原生回车跳转 |
 | `<leader>ga` | Git add Git添加当前文件 |
@@ -312,6 +312,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 文件对比（详情）里，右侧是真实文件缓冲区，可直接编辑；`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）把当前 hunk 从一侧复制到另一侧并写盘：
 `dg` 从另一侧取到当前侧，`dp` 把当前侧推到另一侧。文件只有一侧存在时仍使用只读的默认详情视图。
+
+在 DiffBandit 的 commit / compare review 里：`<CR>` 聚焦 diff，`C` 回到文件列表，`]f` / `[f` 切换文件，`]c` / `[c` 跳转 hunk，`q` 关闭整个 review。review 是只读的，原来的 `<Space>` stage 键已移除，`<Space>` 仍然作为 leader 使用。
 
 > `:DiffBanditFolderDiff {left} {right}` 只能对比本地路径。需要对比远程主机目录时，先用 `sshfs user@host:/path ~/mnt/remote` 挂载远程目录，或先 `rsync -a --delete user@host:/path/ /tmp/remote-snapshot/` 同步一份快照，再对本地副本做文件夹对比。
 
