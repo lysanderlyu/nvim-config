@@ -235,11 +235,6 @@ function M.open_pair(left_path, right_path, opts)
     vim.notify("DiffBandit: " .. tostring(err), vim.log.levels.WARN)
     return nil
   end
-  -- The right pane is a real file buffer, which would make Aerial auto-open
-  -- its outline and split DiffBandit's curated layout. Mark the tab so the
-  -- outline stays out of this view (a manual <leader>ao still works).
-  pcall(vim.api.nvim_tabpage_set_var, session.tabpage, "diffbandit_file_detail", true)
-
   M.attach_keys(session, {
     on_edit = function()
       local folder = opts.folder_session

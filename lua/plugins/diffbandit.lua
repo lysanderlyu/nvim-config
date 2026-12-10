@@ -89,10 +89,42 @@ return {
         end,
       })
 
+      local diffbandit = require("diffbandit")
+
+      -- DiffBandit's panes are real buffers that keep the file's filetype, so
+      -- Aerial's open_automatic would open an outline and split the curated
+      -- layout. Mark every session's tab; a manual <leader>ao still works.
+      local function mark_no_outline(session)
+        if type(session) == "table"
+            and session.tabpage
+            and vim.api.nvim_tabpage_is_valid(session.tabpage) then
+          pcall(vim.api.nvim_tabpage_set_var, session.tabpage, "diffbandit_no_outline", true)
+        end
+      end
+      for _, method in ipairs({
+        "files",
+        "buffers",
+        "git",
+        "git_file",
+        "git_commit",
+        "git_compare",
+        "git_compare_branches",
+        "merge",
+        "folder_diff",
+      }) do
+        local original = diffbandit[method]
+        if type(original) == "function" then
+          diffbandit[method] = function(...)
+            local session, err = original(...)
+            mark_no_outline(session)
+            return session, err
+          end
+        end
+      end
+
       -- Review sessions are read-only but still bind toggle-stage to <Space>
       -- with nowait, which swallows the leader. Drop that key, and add the
       -- missing focus_panel hint (C) so the file list is reachable after <CR>.
-      local diffbandit = require("diffbandit")
       for _, method in ipairs({ "git_commit", "git_compare" }) do
         local original = diffbandit[method]
         if type(original) == "function" then

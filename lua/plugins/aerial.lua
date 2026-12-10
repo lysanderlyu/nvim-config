@@ -53,9 +53,9 @@ return {
         if not vim.api.nvim_buf_is_valid(bufnr) then
           return false
         end
-        -- DiffBandit's editable file views use the real file buffer; an auto
-        -- outline would split their curated diff layout.
-        if vim.t.diffbandit_file_detail then
+        -- DiffBandit's panes are real buffers that keep the file's filetype,
+        -- so an auto outline would split their curated diff layout.
+        if vim.t.diffbandit_no_outline then
           return false
         end
         local name = vim.api.nvim_buf_get_name(bufnr)
