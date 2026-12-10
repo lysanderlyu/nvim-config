@@ -1,10 +1,12 @@
--- Editable file details for DiffBandit views that are not Git sessions
--- (folder diffs and A/B marked file pairs).
+-- Editable file details and hunk get/put keys for DiffBandit file sessions.
 --
 -- DiffBandit's own file session renders both panes and makes the right file
--- editable, but its hunk actions need a Git queue. These helpers add
+-- editable, but its hunk actions need a Git queue. For non-Git sessions
+-- (folder diffs and A/B marked file pairs) these helpers add
 -- <leader>dg / <leader>dp (and >> / <<) by copying the current hunk between
--- the two real files, writing the target side to disk and rebuilding the view.
+-- the two real files, writing the target side to disk and rebuilding the
+-- view. Git sessions bind <leader>dg / <leader>dp to DiffBandit's own
+-- direction-aware hunk actions instead.
 local M = {}
 
 local text = require("diffbandit.util.text")
@@ -139,10 +141,19 @@ local function apply_hunk(session, source_side, target_side)
 end
 
 ---Bind the diffget/diffput-style keys on a non-Git DiffBandit file session.
+---Safe to call more than once: a later call only updates the edit callback.
 ---@param session table
 ---@param opts? { on_edit?: fun() }
 function M.attach_keys(session, opts)
+  if not (session and session.left_buf and session.right_buf) then
+    return
+  end
   opts = opts or {}
+  session._hunk_on_edit = opts.on_edit or session._hunk_on_edit
+  if session._file_hunk_keys then
+    return
+  end
+  session._file_hunk_keys = true
   local function focused_side()
     local buf = vim.api.nvim_get_current_buf()
     if buf == session.right_buf then
@@ -152,8 +163,8 @@ function M.attach_keys(session, opts)
     end
   end
   local function apply(source_side, target_side)
-    if apply_hunk(session, source_side, target_side) and opts.on_edit then
-      pcall(opts.on_edit)
+    if apply_hunk(session, source_side, target_side) and session._hunk_on_edit then
+      pcall(session._hunk_on_edit)
     end
   end
   local function get_hunk()
@@ -198,6 +209,75 @@ function M.attach_keys(session, opts)
 
   -- replace_sources re-runs setup_keymaps, which rebinds the Git actions;
   -- re-apply ours after every rebuild.
+  local replace_sources = session.replace_sources
+  if type(replace_sources) == "function" then
+    session.replace_sources = function(self, ...)
+      local result = replace_sources(self, ...)
+      bind()
+      return result
+    end
+  end
+end
+
+---Bind get/put keys on a Git DiffBandit file session. DiffBandit renders its
+---panes itself, so `:diffget` / `:diffput` cannot run; map the same keys to
+---the direction-aware hunk action instead: get = other side -> focused side,
+---put = focused side -> other side. `>>` / `<<` already do this natively.
+---@param session table
+function M.attach_git_keys(session)
+  if not (session and session.left_buf and session.right_buf) or session._git_hunk_keys then
+    return
+  end
+  if type(session.apply_left_hunk) ~= "function"
+      or type(session.apply_right_hunk) ~= "function" then
+    return
+  end
+  session._git_hunk_keys = true
+
+  local function focused_side()
+    local buf = vim.api.nvim_get_current_buf()
+    if buf == session.right_buf then
+      return "right"
+    elseif buf == session.left_buf then
+      return "left"
+    end
+  end
+  local function get_hunk()
+    local side = focused_side()
+    if side == "right" then
+      session:apply_left_hunk()
+    elseif side == "left" then
+      session:apply_right_hunk()
+    end
+  end
+  local function put_hunk()
+    local side = focused_side()
+    if side == "right" then
+      session:apply_right_hunk()
+    elseif side == "left" then
+      session:apply_left_hunk()
+    end
+  end
+  local function bind()
+    for _, buf in ipairs({ session.left_buf, session.right_buf }) do
+      if buf and vim.api.nvim_buf_is_valid(buf) then
+        vim.keymap.set("n", "<leader>dg", get_hunk, {
+          buffer = buf,
+          silent = true,
+          desc = "DiffBandit: get other side's hunk",
+        })
+        vim.keymap.set("n", "<leader>dp", put_hunk, {
+          buffer = buf,
+          silent = true,
+          desc = "DiffBandit: put hunk to other side",
+        })
+      end
+    end
+  end
+  bind()
+
+  -- An action refreshes the session and may swap in fresh pane buffers;
+  -- rebind whenever that happens.
   local replace_sources = session.replace_sources
   if type(replace_sources) == "function" then
     session.replace_sources = function(self, ...)

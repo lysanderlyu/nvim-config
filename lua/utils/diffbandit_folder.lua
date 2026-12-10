@@ -506,23 +506,11 @@ local function open_diffbandit_file_diff(root, folder_session, row)
   local rel = row.rel
   local abs_path = vim.fs.normalize(root .. "/" .. rel)
 
-  -- <Space> is the leader. DiffBandit binds toggle-stage to <Space> with
-  -- nowait, which would swallow <leader>dg / <leader>dp, so move that action
-  -- to <Tab> for this view (the folder view already moves its <Space> key).
-  -- The session keeps this config object, so refreshes keep the new key.
-  local state = require("diffbandit.state")
-  local previous_config = state._config
-  local config = vim.deepcopy(previous_config)
-  config.actions = config.actions or {}
-  config.actions.keys = config.actions.keys or {}
-  config.actions.keys.toggle_stage = "<Tab>"
-  state._config = config
   local opened, session, err = pcall(require("diffbandit").git_file, abs_path, {
     root = root,
     mode = "all", -- HEAD vs working tree (same sides as the overview)
     base = "HEAD",
   })
-  state._config = previous_config
   if not opened then
     vim.notify("DiffBandit: " .. tostring(session), vim.log.levels.WARN)
     return nil
@@ -574,62 +562,6 @@ local function open_diffbandit_file_diff(root, folder_session, row)
         sync_overview()
         return result
       end
-    end
-  end
-
-  -- DiffBandit renders its panes itself, so `:diffget` / `:diffput` cannot run
-  -- here. Map the same keys to the direction-aware hunk action instead:
-  -- get = other side -> focused side, put = focused side -> other side.
-  local function focused_side()
-    local buf = vim.api.nvim_get_current_buf()
-    if buf == session.right_buf then
-      return "right"
-    elseif buf == session.left_buf then
-      return "left"
-    end
-  end
-  local function get_hunk()
-    local side = focused_side()
-    if side == "right" then
-      session:apply_left_hunk() -- HEAD -> working tree
-    elseif side == "left" then
-      session:apply_right_hunk() -- working tree -> index
-    end
-  end
-  local function put_hunk()
-    local side = focused_side()
-    if side == "right" then
-      session:apply_right_hunk() -- working tree -> index
-    elseif side == "left" then
-      session:apply_left_hunk() -- HEAD -> working tree
-    end
-  end
-  local function bind_aliases()
-    for _, buf in ipairs({ session.left_buf, session.right_buf }) do
-      if buf and vim.api.nvim_buf_is_valid(buf) then
-        vim.keymap.set("n", "<leader>dg", get_hunk, {
-          buffer = buf,
-          silent = true,
-          desc = "DiffBandit: get other side's hunk",
-        })
-        vim.keymap.set("n", "<leader>dp", put_hunk, {
-          buffer = buf,
-          silent = true,
-          desc = "DiffBandit: put hunk to other side",
-        })
-      end
-    end
-  end
-  bind_aliases()
-
-  -- An action refreshes the session and may swap in a fresh right buffer;
-  -- rebind the aliases whenever that happens.
-  local replace_sources = session.replace_sources
-  if type(replace_sources) == "function" then
-    session.replace_sources = function(self, ...)
-      local result = replace_sources(self, ...)
-      bind_aliases()
-      return result
     end
   end
 

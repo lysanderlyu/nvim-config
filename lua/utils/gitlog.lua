@@ -167,10 +167,9 @@ function M.add_review_hint(session)
   end
 end
 
----DiffBandit binds toggle-stage to <Space> with nowait even in read-only
----review sessions. There the action is useless and it swallows the leader
----(<Space> here), so give the session a private config without that key and
----rebuild the mappings.
+---Read-only review sessions still bind the stage keys (moved to <Tab> off
+---the leader), where the action is useless, so give the session a private
+---config without them and rebuild the mappings.
 ---@param session table
 function M.free_review_stage_key(session)
   if not (session and session.config) then

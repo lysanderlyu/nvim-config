@@ -21,13 +21,25 @@ return {
       "DiffBanditMarkClear",
     },
     config = function()
+      -- <Space> is the leader. DiffBandit binds these keys buffer-locally
+      -- with nowait, so a <Space> default swallows every <leader>… sequence
+      -- in its views. Move them to <Tab> (za still expands folders).
       require("diffbandit").setup({
+        actions = {
+          keys = {
+            toggle_stage = "<Tab>",
+          },
+        },
+        git = {
+          panel = {
+            keys = {
+              toggle_stage = "<Tab>",
+              toggle_amend = "<Tab>",
+            },
+          },
+        },
         folder = {
           keys = {
-            -- The folder view maps <Space> buffer-locally with nowait to
-            -- expand/collapse. Since <Space> is the leader, that mapping
-            -- swallows every <leader>… sequence there. Use <Tab> instead
-            -- (za still works too).
             toggle_expand = "<Tab>",
           },
         },
@@ -101,6 +113,37 @@ return {
           pcall(vim.api.nvim_tabpage_set_var, session.tabpage, "diffbandit_no_outline", true)
         end
       end
+
+      -- DiffBandit binds its own pane keys, so map <leader>dg / <leader>dp to
+      -- get/put in every file session. Git sessions use DiffBandit's
+      -- direction-aware actions; the others copy hunks between real files.
+      local git_sessions = {
+        git = true,
+        git_file = true,
+        git_commit = true,
+        git_compare = true,
+      }
+      local file_sessions = {
+        files = true,
+        buffers = true,
+      }
+      local function bind_hunk_keys(method, session)
+        if type(session) ~= "table" or not (session.left_buf and session.right_buf) then
+          return
+        end
+        -- A session opened from inside utils.diffbandit_detail (open_pair) sees
+        -- the module as still loading; that caller binds its own keys.
+        local ok, detail = pcall(require, "utils.diffbandit_detail")
+        if not ok or type(detail) ~= "table" then
+          return
+        end
+        if git_sessions[method] then
+          detail.attach_git_keys(session)
+        elseif file_sessions[method] then
+          detail.attach_keys(session)
+        end
+      end
+
       for _, method in ipairs({
         "files",
         "buffers",
@@ -117,6 +160,7 @@ return {
           diffbandit[method] = function(...)
             local session, err = original(...)
             mark_no_outline(session)
+            bind_hunk_keys(method, session)
             return session, err
           end
         end
