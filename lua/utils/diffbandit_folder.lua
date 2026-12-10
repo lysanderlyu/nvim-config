@@ -349,10 +349,15 @@ end
 ---HEAD-vs-worktree changes as folder rows: regular files and symlinks only.
 ---Submodule gitlinks are skipped — there is no file content to compare.
 ---@param root string
+---@param rel? string repo-relative folder to limit to, or "." / nil for the root
 ---@return { rel: string, from: string?, left: boolean, right: boolean }[]|nil
 ---@return string|nil
-local function changed_paths(root)
-  local raw, err = git_text(root, { "diff", "--raw", "-z", "-M", "--no-ext-diff", "HEAD" })
+local function changed_paths(root, rel)
+  local pathspec = (rel and rel ~= ".") and { "--", rel } or {}
+  local raw, err = git_text(
+    root,
+    vim.list_extend({ "diff", "--raw", "-z", "-M", "--no-ext-diff", "HEAD" }, pathspec)
+  )
   if not raw then
     return nil, err
   end
@@ -391,7 +396,10 @@ local function changed_paths(root)
     end
   end
 
-  local untracked, untracked_err = git_text(root, { "ls-files", "--others", "--exclude-standard", "-z" })
+  local untracked, untracked_err = git_text(
+    root,
+    vim.list_extend({ "ls-files", "--others", "--exclude-standard", "-z" }, pathspec)
+  )
   if not untracked then
     return nil, untracked_err
   end
@@ -407,12 +415,13 @@ end
 ---a folder overview of just the changes — no whole-repo HEAD snapshot and no
 ---digest scan of unchanged files.
 ---@param root string
+---@param rel? string repo-relative folder to limit to, or "." / nil for the root
 ---@return string|nil left
 ---@return string|nil right
 ---@return (fun())|nil cleanup
 ---@return string|nil err
-function M.git_overview_trees(root)
-  local changes, err = changed_paths(root)
+function M.git_overview_trees(root, rel)
+  local changes, err = changed_paths(root, rel)
   if not changes then
     return nil, nil, nil, err
   end
@@ -570,16 +579,24 @@ end
 
 ---Open the Git overview for the nearest repo of the current buffer: HEAD on
 ---the left, the working tree on the right, changed files only.
+---@param opts? { start?: string, rel?: string } `start` resolves the repo
+---  (e.g. an nvim-tree node) instead of the current buffer; `rel` limits the
+---  overview to one repo-relative folder.
 ---@return boolean ok
 ---@return string? err
-function M.open_git()
-  local info = require("utils.git").nearest()
+function M.open_git(opts)
+  opts = opts or {}
+  local info = require("utils.git").nearest({
+    start = opts.start,
+    silent = opts.start ~= nil,
+  })
   if not info then
-    return false
+    return false, opts.start and "Not inside a git repo" or nil
   end
   local root = vim.fs.normalize(info.root)
+  local rel = opts.rel or "."
 
-  local left, right, cleanup, tree_err = M.git_overview_trees(root)
+  local left, right, cleanup, tree_err = M.git_overview_trees(root, rel)
   if not left then
     return false, tree_err
   end
@@ -612,7 +629,8 @@ function M.open_git()
   session._custom_detail = true
   M.bind_panes(session)
 
-  local title = string.format("DiffBandit Git: %s (HEAD ↔ working tree)", vim.fn.fnamemodify(root, ":~"))
+  local scope_root = rel == "." and root or (root .. "/" .. rel)
+  local title = string.format("DiffBandit Git: %s (HEAD ↔ working tree)", vim.fn.fnamemodify(scope_root, ":~"))
   session.title = title
   pcall(vim.api.nvim_tabpage_set_var, session.tabpage, "diffbandit_title", title)
 
@@ -632,15 +650,16 @@ end
 
 ---Toggle the Git overview: close the DiffBandit view in the current tab, or
 ---open the nearest repo's overview.
+---@param opts? { start?: string, rel?: string } forwarded to open_git
 ---@return boolean ok
 ---@return string? err
-function M.toggle_git()
+function M.toggle_git(opts)
   local session = M.current_session()
   if session then
     session:close()
     return true
   end
-  return M.open_git()
+  return M.open_git(opts)
 end
 
 return M

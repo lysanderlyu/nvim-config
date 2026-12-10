@@ -297,6 +297,28 @@ return {
         end
       end
 
+      -- gS: DiffBandit's Git overview (HEAD ↔ working tree, changed files only)
+      -- for the folder under the cursor. A file uses its containing folder,
+      -- like ss/ff. <leader>gS is the same overview for the whole repo.
+      local function git_overview_node()
+        local api = require("nvim-tree.api")
+        local dir = dir_of_node(api.tree.get_node_under_cursor())
+        if not dir then
+          return
+        end
+        local scope = require("utils.gitlog").scope_for_path(dir, { is_dir = true })
+        if not scope then
+          return
+        end
+        local ok, err = require("utils.diffbandit_folder").open_git({
+          start = dir,
+          rel = scope.rel,
+        })
+        if not ok and err then
+          vim.notify(err, vim.log.levels.WARN)
+        end
+      end
+
       -- <C-g>s / <C-g>u / <C-g>x: stage, unstage, or check out the node under
       -- the cursor (a file, or a directory and everything beneath it).
       local function git_node_action(args, done)
@@ -633,6 +655,7 @@ return {
           tree_map("b", diff_marks.toggle_under_cursor, "Toggle Diff A/B mark")
           tree_map("D", diff_marks.diff, "Diff marked A/B paths")
           tree_map("gd", git_diff_node, "DiffBandit: Git diff (file/dir)")
+          tree_map("gS", git_overview_node, "DiffBandit: Git overview (folder)")
           bind_git_node_maps(tree_map)
           tree_map("sd", find_dir_node, "Find Directory ([count]sd = hierarchy level)")
           tree_map("sD", find_dir_node_from_yank, "Find Directory (yank) ([count]sD)")
