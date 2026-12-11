@@ -82,7 +82,9 @@ vim.keymap.set("n", "<leader>;d", function()
   end)
   local left = vim.api.nvim_win_get_buf(wins[1].win)
   local right = vim.api.nvim_win_get_buf(wins[2].win)
-  local session, err = require("diffbandit").buffers(left, right)
+  -- Both sides stay real editable buffers (diffbandit_buffers), unlike
+  -- DiffBandit's buffers() session whose left pane is a read-only snapshot.
+  local session, err = require("utils.diffbandit_buffers").open(left, right)
   if not session then
     vim.notify("DiffBandit: " .. tostring(err or "no diff"), vim.log.levels.WARN)
   end

@@ -74,6 +74,10 @@ local function apply_hunk(session, source_side, target_side)
     -- Pick up unsaved edits before computing the hunk.
     document.refresh_source_from_editable(session.right)
   end
+  if session.left.editable then
+    -- <leader>;d keeps the left pane editable too.
+    document.refresh_source_from_editable(session.left)
+  end
   local hunk, chunk_index = active_hunk(session)
   if not hunk then
     vim.notify("DiffBandit: no current hunk", vim.log.levels.WARN)
@@ -96,27 +100,27 @@ local function apply_hunk(session, source_side, target_side)
   )
   local lines = text.split_lines(next_text)
 
-  if target_side == "right"
-      and target.editable
-      and target.editable.bufnr
-      and vim.api.nvim_buf_is_valid(target.editable.bufnr) then
-    vim.api.nvim_buf_set_lines(target.editable.bufnr, 0, -1, false, lines)
+  local target_editable_buf = target.editable and target.editable.bufnr
+  if target_editable_buf and vim.api.nvim_buf_is_valid(target_editable_buf) then
+    vim.api.nvim_buf_set_lines(target_editable_buf, 0, -1, false, lines)
   end
 
-  local path = (target.editable and target.editable.path) or target.path
-  if path and path ~= "" then
-    vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
-    local ok, err = pcall(vim.fn.writefile, lines, path)
-    if not ok then
-      vim.notify("DiffBandit: " .. tostring(err), vim.log.levels.WARN)
-      return false
+  -- Buffer-to-buffer sessions (<leader>;d) keep the edit in the buffer; only
+  -- file sessions write the target to disk.
+  local buffer_target = target.editable and target.editable.target == "buffer"
+  if not buffer_target then
+    local path = (target.editable and target.editable.path) or target.path
+    if path and path ~= "" then
+      vim.fn.mkdir(vim.fn.fnamemodify(path, ":h"), "p")
+      local ok, err = pcall(vim.fn.writefile, lines, path)
+      if not ok then
+        vim.notify("DiffBandit: " .. tostring(err), vim.log.levels.WARN)
+        return false
+      end
     end
-  end
-  if target_side == "right"
-      and target.editable
-      and target.editable.bufnr
-      and vim.api.nvim_buf_is_valid(target.editable.bufnr) then
-    vim.bo[target.editable.bufnr].modified = false
+    if target_editable_buf and vim.api.nvim_buf_is_valid(target_editable_buf) then
+      vim.bo[target_editable_buf].modified = false
+    end
   end
 
   -- New source objects make replace_sources rebuild the diff model.
