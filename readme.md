@@ -295,7 +295,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `[h` | 跳到上一个代码块（差异点） |
 | `<leader>hb` | Blame 当前行 |
 
-> `]h` / `[h` 是 buffer-local 映射，在 `:Gdiffsplit`、Diffview、DiffBandit 的差异窗口里同样可用。注意 `]c` / `[c` 被 treesitter 占用为 class 跳转，不是差异点跳转。
+> `]h` / `[h` 是 buffer-local 映射，在 `:Gdiffsplit`、Diffview、DiffBandit 的差异窗口里同样可用。`]c` / `[c` 默认是 treesitter 的 class 跳转；在处于 `'diff'` 模式的窗口里会自动改用 Neovim 原生的差异点跳转。
 
 #### DiffBandit 视图
 
@@ -303,7 +303,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 | 快捷键 | 功能 |
 |--------|------|
-| `<CR>` / `o` | 打开选中的文件对比，或展开/折叠目录 |
+| `<CR>` / `o` | 打开选中的文件对比（DiffBandit 详情），或展开/折叠目录 |
+| `<C-CR>` | 用 Neovim 自带的 diff（`:diffthis`）打开选中的文件对比；只存在于一侧的文件用空缓冲区表示 |
 | `<Tab>` / `za` | 展开/折叠目录（`<Space>` 是 leader，视图内改由 `<Tab>` 触发展开，`za` 同样可用） |
 | `zR` / `zM` | 全部展开 / 全部折叠 |
 | `]c` / `[c` | 跳到下一个 / 上一个差异点（视图内为 buffer-local 映射，覆盖 treesitter 的 `]c` / `[c`） |

@@ -116,6 +116,42 @@ function M.bind_panes(session)
   -- Must run before the scrollbind wrapper below captures the opener.
   require("utils.diffbandit_detail").attach_folder(session)
 
+  -- <C-CR> opens the row under the cursor with Neovim's built-in diff;
+  -- <CR> keeps opening the DiffBandit detail. A missing side (added/deleted
+  -- file) is shown as an empty buffer by utils.diffbandit_native.
+  local function open_row_native()
+    local row = session:row_under_cursor()
+    if not row then
+      return
+    end
+    if row.kind == "directory" then
+      session:toggle_expand(row)
+      return
+    end
+    local left_path = row.left and row.left.path or nil
+    local right_path = row.right and row.right.path or nil
+    -- Git overview rows live in two temp trees; open the real worktree file
+    -- on the right so :w edits the file, not the snapshot copy.
+    if session._git_root and row.rel then
+      right_path = vim.fs.normalize(session._git_root .. "/" .. row.rel)
+    end
+    if not (left_path or right_path) then
+      vim.notify("DiffBandit: this row has no file to diff", vim.log.levels.INFO)
+      return
+    end
+    require("utils.diffbandit_native").open_paths(left_path, right_path)
+  end
+  for _, buf in ipairs({ session.left_buf, session.right_buf }) do
+    if buf and vim.api.nvim_buf_is_valid(buf) then
+      vim.keymap.set("n", "<C-CR>", open_row_native, {
+        buffer = buf,
+        silent = true,
+        nowait = true,
+        desc = "DiffBandit folder: open row in Neovim diff",
+      })
+    end
+  end
+
   -- A file diff opened from the folder starts its tab by splitting a bound
   -- pane, so its windows inherit scrollbind/cursorbind. File diffs keep
   -- DiffBandit's independent-pane scrolling: clear the inherited options.
@@ -627,6 +663,9 @@ function M.open_git(opts)
   -- Git overview rows use the Git file view (staging-aware); keep
   -- bind_panes from swapping in the generic two-file opener.
   session._custom_detail = true
+  -- Both overview trees are temp copies; remember the repo root so <C-CR>
+  -- opens the real worktree file on the right side.
+  session._git_root = root
   M.bind_panes(session)
 
   local scope_root = rel == "." and root or (root .. "/" .. rel)
