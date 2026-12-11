@@ -107,6 +107,75 @@ local function delete_n_lines()
   print(" Deleted " .. count .. " line(s) to clipboard")
 end
 vim.keymap.set('n', ';d', delete_n_lines, { desc = "Delete N lines to clipboard", silent = true })
+
+-- Delete every buffer line matching any of the given literal patterns.
+-- `d _` deletes into the black-hole register, so yanked text is not clobbered;
+-- `keeppatterns` keeps the last search pattern for n/N.
+local function delete_lines_matching(patterns, ignore_case)
+  -- \V makes the patterns literal, \| separates alternatives and \c ignores
+  -- case. With \V only backslash and the # delimiter need escaping.
+  local escaped = {}
+  for _, p in ipairs(patterns) do
+    escaped[#escaped + 1] = p:gsub("\\", "\\\\"):gsub("#", "\\#")
+  end
+  local pattern = "\\V" .. table.concat(escaped, "\\|")
+  if ignore_case then
+    pattern = pattern .. "\\c"
+  end
+  local before = vim.api.nvim_buf_line_count(0)
+  vim.cmd('silent keeppatterns g#' .. pattern .. '#d _')
+  return before - vim.api.nvim_buf_line_count(0)
+end
+
+-- Report what was deleted, including every pattern used, so the notification
+-- makes it obvious which lines were matched.
+local function notify_deleted(deleted, patterns)
+  vim.notify(
+    ("Deleted %d line(s) matching: %s"):format(deleted, table.concat(patterns, " | ")),
+    vim.log.levels.INFO
+  )
+end
+
+-- Remember the last real yank via TextYankPost. `dd`/`x`/`;d` also fill the
+-- unnamed register, so reading `"` directly could mistake a delete for a yank.
+local last_yank = ""
+vim.api.nvim_create_autocmd("TextYankPost", {
+  callback = function()
+    -- Neovim also fires this event for deletes (v:event.operator == "d");
+    -- only remember actual yanks.
+    local reg = vim.v.event.regname
+    if vim.v.event.operator ~= "y" or reg == "_" then
+      return
+    end
+    last_yank = vim.fn.getreg(reg == "" and '"' or reg)
+  end,
+})
+
+-- <leader>;g / <leader>;G: delete every line containing the last yanked text
+-- (:g/yank/d), case-sensitive / case-insensitive. A multi-line yank matches
+-- any of its non-blank lines. With nothing yanked yet it does not delete and
+-- says so.
+local function delete_lines_matching_yank(ignore_case)
+  local patterns = {}
+  for raw in (last_yank .. "\n"):gmatch("(.-)\n") do
+    local line = vim.trim(raw)
+    if line ~= "" then
+      patterns[#patterns + 1] = line
+    end
+  end
+  if #patterns == 0 then
+    vim.notify("No yanked text", vim.log.levels.INFO)
+    return
+  end
+  local deleted = delete_lines_matching(patterns, ignore_case)
+  notify_deleted(deleted, patterns)
+end
+vim.keymap.set('n', '<leader>;g', function()
+  delete_lines_matching_yank(false)
+end, { desc = "Delete lines matching the last yanked text (like :g/yank/d)" })
+vim.keymap.set('n', '<leader>;G', function()
+  delete_lines_matching_yank(true)
+end, { desc = "Delete lines matching the last yanked text, ignoring case" })
 vim.keymap.set("n", "<leader>dg", ":diffget<CR>")
 vim.keymap.set("n", "<leader>dp", ":diffput<CR>")
 vim.keymap.set("v", "';", '"+y', { desc = "Yank to system clipboard" })
