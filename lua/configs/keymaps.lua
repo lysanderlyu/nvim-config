@@ -60,8 +60,9 @@ vim.keymap.set("n", "<leader>;l", ":!./build.sh<CR>", { noremap = true, silent =
 vim.keymap.set("n", "<leader>;r", ":%s/\\r//g<CR>", { noremap = true, silent = true })
 
 -- Diff the two file windows in the current tab with DiffBandit. Left/top is
--- the base side, right/bottom the working side.
-vim.keymap.set("n", "<leader>;d", function()
+-- the base side, right/bottom the working side. (<leader>;d is Neovim's
+-- built-in :diffthis view; see utils.functions.)
+vim.keymap.set("n", "<leader>;D", function()
   local wins = {}
   for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
     local buf = vim.api.nvim_win_get_buf(win)

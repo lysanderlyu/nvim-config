@@ -209,8 +209,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>;bo` | 关闭当前Buffer以外的所有Buffer |
 | `<leader>;l` | 执行 `./build.sh` |
 | `<leader>;r` | 删除文件中的 `\r` 字符 |
-| `<leader>;d` | 如果当前窗口打开了两个文件，执行这个快捷键就会比较这两个文件（左右两侧都可编辑，`u` 撤销编辑） |
-| `<leader>;D` | 使用 Neovim 自带的 diff（`:diffthis`）就地比较这两个文件窗口 |
+| `<leader>;d` | 使用 Neovim 自带的 diff（`:diffthis`）就地比较这两个文件窗口 |
+| `<leader>;D` | 用 DiffBandit 打开这两个文件的 diff（左右两侧都可编辑，`u` 撤销编辑） |
 | `<leader>;C` | 取消 diff 模式（`:diffoff!`） |
 | `<leader>mt` | 使用Typora打开此markdown文件 |
 | `<leader>mc` | 使用playwright渲染此markdown文件到PNG文件并打开 |

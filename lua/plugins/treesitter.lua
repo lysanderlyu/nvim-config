@@ -102,10 +102,26 @@ return {
         move = { set_jumps = true },
       }
       local move = require("nvim-treesitter-textobjects.move")
+      -- ]c / [c are also Vim's diff motions. In a diff window let the native
+      -- command through ([count]) instead of the class jump, which errors on
+      -- queries without a class capture.
+      local function move_or_diff(key, fn)
+        return function()
+          if vim.wo.diff then
+            local count = vim.v.count
+            local keys = (count > 0 and tostring(count) or "") .. key
+            vim.api.nvim_feedkeys(
+              vim.api.nvim_replace_termcodes(keys, true, false, true), "n", false
+            )
+            return
+          end
+          fn()
+        end
+      end
       vim.keymap.set({ "n", "x", "o" }, "]f", function() move.goto_next_start("@function.outer", "textobjects") end, { desc = "Next function start" })
       vim.keymap.set({ "n", "x", "o" }, "[f", function() move.goto_previous_start("@function.outer", "textobjects") end, { desc = "Prev function start" })
-      vim.keymap.set({ "n", "x", "o" }, "]c", function() move.goto_next_start("@class.outer", "textobjects") end, { desc = "Next class start" })
-      vim.keymap.set({ "n", "x", "o" }, "[c", function() move.goto_previous_start("@class.outer", "textobjects") end, { desc = "Prev class start" })
+      vim.keymap.set({ "n", "x", "o" }, "]c", move_or_diff("]c", function() move.goto_next_start("@class.outer", "textobjects") end), { desc = "Next class start (next diff change in diff mode)" })
+      vim.keymap.set({ "n", "x", "o" }, "[c", move_or_diff("[c", function() move.goto_previous_start("@class.outer", "textobjects") end), { desc = "Prev class start (prev diff change in diff mode)" })
     end,
   },
 

@@ -75,7 +75,7 @@ local function apply_hunk(session, source_side, target_side)
     document.refresh_source_from_editable(session.right)
   end
   if session.left.editable then
-    -- <leader>;d keeps the left pane editable too.
+    -- <leader>;D keeps the left pane editable too.
     document.refresh_source_from_editable(session.left)
   end
   local hunk, chunk_index = active_hunk(session)
@@ -105,7 +105,7 @@ local function apply_hunk(session, source_side, target_side)
     vim.api.nvim_buf_set_lines(target_editable_buf, 0, -1, false, lines)
   end
 
-  -- Buffer-to-buffer sessions (<leader>;d) keep the edit in the buffer; only
+  -- Buffer-to-buffer sessions (<leader>;D) keep the edit in the buffer; only
   -- file sessions write the target to disk.
   local buffer_target = target.editable and target.editable.target == "buffer"
   if not buffer_target then

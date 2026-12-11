@@ -1,4 +1,4 @@
--- Editable two-buffer diff for <leader>;d.
+-- Editable two-buffer diff for <leader>;D.
 --
 -- DiffBandit's own buffers() session renders the left side as a read-only
 -- snapshot: the pane holds a scratch `nofile` buffer, so edits are impossible

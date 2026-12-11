@@ -58,9 +58,9 @@ function M.CancelDiff()
 end
 
 -----------------------------------------------------------
--- Keymaps. <leader>;d is bound to DiffBandit in configs/keymaps.lua.
+-- Keymaps. <leader>;D is bound to DiffBandit in configs/keymaps.lua.
 -----------------------------------------------------------
-vim.keymap.set("n", "<leader>;D", M.DiffTwoWindows, { desc = "Neovim diff: diff the two file windows" })
+vim.keymap.set("n", "<leader>;d", M.DiffTwoWindows, { desc = "Neovim diff: diff the two file windows" })
 vim.keymap.set("n", "<leader>;C", M.CancelDiff, { desc = "Neovim diff: cancel diff mode" })
 
 return M
