@@ -25,7 +25,7 @@ vim.keymap.set('n', '<S-Tab>', function()
         -- Close folds
         vim.cmd('normal! zM')
     end
-end)
+end, { desc = "Toggle all folds" })
 -- Quick copy current file to clipboard
 vim.keymap.set(
   "n",
@@ -66,15 +66,15 @@ vim.keymap.set("n", "<leader>tl", ":tabm +1<cr>", { desc = "Move tab right" })
 vim.keymap.set({ "n", "x" }, "gF", "<C-w>gf", { desc = "Go to file in new tab" })
 
 -- :w and :q 
-vim.keymap.set("n", "<leader>;w", ":w<CR>", { noremap = true, silent = true })
-vim.keymap.set("n", "<leader>;q", ":q<CR>", { noremap = true, silent = true })
-vim.keymap.set("n", "<leader>;W", ":wq<CR>", { noremap = true, silent = true })
-vim.keymap.set("n", "<leader>;Q", ":q!<CR>", { noremap = true, silent = true })
+vim.keymap.set("n", "<leader>;w", ":w<CR>", { noremap = true, silent = true, desc = "Write" })
+vim.keymap.set("n", "<leader>;q", ":q<CR>", { noremap = true, silent = true, desc = "Quit" })
+vim.keymap.set("n", "<leader>;W", ":wq<CR>", { noremap = true, silent = true, desc = "Write and quit" })
+vim.keymap.set("n", "<leader>;Q", ":q!<CR>", { noremap = true, silent = true, desc = "Quit without saving" })
 -- for :!./build.sh
-vim.keymap.set("n", "<leader>;l", ":!./build.sh<CR>", { noremap = true, silent = true })
+vim.keymap.set("n", "<leader>;l", ":!./build.sh<CR>", { noremap = true, silent = true, desc = "Run ./build.sh" })
 -- vim.keymap.set("n", "<leader>;l", ":terminal ./build.sh<CR>", { noremap = true, silent = true })
 -- for remove the \r character
-vim.keymap.set("n", "<leader>;r", ":%s/\\r//g<CR>", { noremap = true, silent = true })
+vim.keymap.set("n", "<leader>;r", ":%s/\\r//g<CR>", { noremap = true, silent = true, desc = "Remove CR characters" })
 
 -- Diff the two file windows in the current tab with DiffBandit. Left/top is
 -- the base side, right/bottom the working side. (<leader>;d is Neovim's
@@ -193,8 +193,8 @@ end, { desc = "Delete lines matching the last yanked text (like :g/yank/d)" })
 vim.keymap.set('n', '<leader>;G', function()
   delete_lines_matching_yank(true)
 end, { desc = "Delete lines matching the last yanked text, ignoring case" })
-vim.keymap.set("n", "<leader>dg", ":diffget<CR>")
-vim.keymap.set("n", "<leader>dp", ":diffput<CR>")
+vim.keymap.set("n", "<leader>dg", ":diffget<CR>", { desc = "Diff: get hunk from other window" })
+vim.keymap.set("n", "<leader>dp", ":diffput<CR>", { desc = "Diff: put hunk to other window" })
 vim.keymap.set("v", "';", '"+y', { desc = "Yank to system clipboard" })
 vim.keymap.set({"n", "v"}, ";'", '"+p', { desc = "Paste from system clipboard" })
 
@@ -202,7 +202,7 @@ vim.keymap.set({"n", "v"}, ";'", '"+p', { desc = "Paste from system clipboard" }
 vim.keymap.set("n", "vl", '^vg_', { desc = "Select whole line" })
 
 -- Telescope file finder
-vim.keymap.set("n", "<leader>sh", builtin.help_tags, opts)
+vim.keymap.set("n", "<leader>sh", builtin.help_tags, vim.tbl_extend("force", opts, { desc = "Search help tags" }))
 
 -- telescope Git
 -- Every telescope git builtin is wrapped in apply_checks(), which calls
@@ -277,8 +277,8 @@ vim.keymap.set("n", "<leader>gL", function()
 end, vim.tbl_extend("force", opts, { desc = "DiffBandit: Git log for the whole repo" }))
 
 -- Others
-vim.keymap.set("n", "<leader>km", builtin.keymaps, opts)
-vim.keymap.set("n", "<leader>cm", builtin.commands, opts)
+vim.keymap.set("n", "<leader>km", builtin.keymaps, vim.tbl_extend("force", opts, { desc = "Keymaps" }))
+vim.keymap.set("n", "<leader>cm", builtin.commands, vim.tbl_extend("force", opts, { desc = "Commands" }))
 vim.keymap.set("n", "<leader>/", function()
   require("snacks").picker.lines()
 end, vim.tbl_extend("force", opts, { desc = "Buffer lines" }))
@@ -287,7 +287,7 @@ end, vim.tbl_extend("force", opts, { desc = "Buffer lines" }))
 -- vim.keymap.set("n", "<leader>cn", ":let @+ = expand('%:p')<CR>")
 vim.keymap.set("n", "<leader>cn", function()
   vim.fn.setreg('+', vim.fn.expand('%:p'))
-end)
+end, { desc = "Copy file path" })
 
 -- statuscol
 require("statuscol").setup({
@@ -334,7 +334,7 @@ vim.keymap.set("n", "<leader>cp", function()
   vim.system({ "open", output_path })
 
   vim.notify("Render complete: " .. vim.fn.expand("%:t:r") .. ".png", vim.log.levels.INFO)
-end)
+end, { desc = "Compile PlantUML and open image" })
 
 -- Set shortkeys for plantuml compiling using plantuml and open it
 vim.keymap.set("n", "<leader>cP", function()
@@ -370,7 +370,7 @@ vim.keymap.set("n", "<leader>cP", function()
   end
 
   vim.notify("Render complete: " .. vim.fn.expand("%:t:r") .. ".png", vim.log.levels.INFO)
-end)
+end, { desc = "Compile PlantUML image" })
 
 -- For color picker
 -- vim.api.nvim_set_keymap("n", "<leader>cp", "<cmd>CccPick<CR>", { noremap = true, silent = true })
@@ -381,7 +381,7 @@ end)
 -- vim.api.nvim_set_keymap("n", "<leader>ca", ":ColorizerAttachToBuffer<CR>", { noremap = true, silent = true })
 
 -- Set shortcut to switch last file
-vim.keymap.set("n", "<C-f>", "<cmd>b#<CR>")
+vim.keymap.set("n", "<C-f>", "<cmd>b#<CR>", { desc = "Switch to last buffer" })
 
 -- For diff with a specific commit
 vim.keymap.set("n", "<leader>gD", function()
@@ -709,7 +709,7 @@ vim.keymap.set("n", "<leader>bo", function()
       vim.api.nvim_buf_delete(buf, { force = true })
     end
   end
-end)
+end, { desc = "Keep current buffer only" })
 
 
 

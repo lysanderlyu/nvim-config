@@ -16,7 +16,7 @@ local function on_attach_common(client, bufnr)
             vim.cmd("vsplit")  -- horizontal split
             vim.lsp.util.jump_to_location(def, "utf-8")
         end)
-    end, opts)
+    end, vim.tbl_extend("force", opts, { desc = "LSP: Go to definition" }))
 
     -- Go to implementation
     vim.keymap.set("n", "<leader>li", function()
@@ -32,30 +32,38 @@ local function on_attach_common(client, bufnr)
             vim.cmd("vsplit")
             vim.lsp.util.jump_to_location(impl, "utf-8")
         end)
-    end, opts)
+    end, vim.tbl_extend("force", opts, { desc = "LSP: Go to implementation" }))
 
     -- Show references
-    vim.keymap.set('n', '<leader>lr', vim.lsp.buf.references, opts)
+    vim.keymap.set('n', '<leader>lr', vim.lsp.buf.references,
+        vim.tbl_extend("force", opts, { desc = "LSP: References" }))
 
     -- Code action
-    vim.keymap.set("n", "<leader>la", function() vim.lsp.buf.code_action() end, opts)
+    vim.keymap.set("n", "<leader>la", function() vim.lsp.buf.code_action() end,
+        vim.tbl_extend("force", opts, { desc = "LSP: Code action" }))
 
     -- Diagnostics
-    vim.keymap.set('n', '<leader>ld', vim.diagnostic.open_float, opts)
-    vim.keymap.set('n', '[d', vim.diagnostic.goto_prev, opts)
-    vim.keymap.set('n', ']d', vim.diagnostic.goto_next, opts)
+    vim.keymap.set('n', '<leader>ld', vim.diagnostic.open_float,
+        vim.tbl_extend("force", opts, { desc = "LSP: Diagnostics float" }))
+    vim.keymap.set('n', '[d', vim.diagnostic.goto_prev,
+        vim.tbl_extend("force", opts, { desc = "Diagnostic: Previous" }))
+    vim.keymap.set('n', ']d', vim.diagnostic.goto_next,
+        vim.tbl_extend("force", opts, { desc = "Diagnostic: Next" }))
     vim.keymap.set('n', '<leader>ll', function()
         vim.diagnostic.setloclist({ open = true, severity = { vim.diagnostic.severity.WARN, vim.diagnostic.severity.ERROR } })
-    end, opts)
+    end, vim.tbl_extend("force", opts, { desc = "LSP: Diagnostics to location list" }))
 
     -- Hover documentation
-    vim.keymap.set('n', 'K', vim.lsp.buf.hover, opts)
+    vim.keymap.set('n', 'K', vim.lsp.buf.hover,
+        vim.tbl_extend("force", opts, { desc = "LSP: Hover documentation" }))
 
     -- Rename symbol
-    vim.keymap.set('n', '<leader>ln', vim.lsp.buf.rename, opts)
+    vim.keymap.set('n', '<leader>ln', vim.lsp.buf.rename,
+        vim.tbl_extend("force", opts, { desc = "LSP: Rename symbol" }))
 
     -- Signature help in insert mode
-    vim.keymap.set('i', '<C-k>', vim.lsp.buf.signature_help, opts)
+    vim.keymap.set('i', '<C-k>', vim.lsp.buf.signature_help,
+        vim.tbl_extend("force", opts, { desc = "LSP: Signature help" }))
 end
 
 return {

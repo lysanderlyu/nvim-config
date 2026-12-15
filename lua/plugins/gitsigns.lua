@@ -53,25 +53,25 @@ return {
           end
 
           local gs = package.loaded.gitsigns
-          local map = function(mode, lhs, rhs)
-            vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true })
+          local map = function(mode, lhs, rhs, desc)
+            vim.keymap.set(mode, lhs, rhs, { buffer = bufnr, silent = true, desc = desc })
           end
 
           -- Stage specific line hunk
-          map("n", "<leader>hs", gs.stage_hunk)
+          map("n", "<leader>hs", gs.stage_hunk, "Git: Stage hunk")
           -- Reset hunk
-          map("n", "<leader>hr", gs.reset_hunk)
+          map("n", "<leader>hr", gs.reset_hunk, "Git: Reset hunk")
           -- Stage the whole buffer
-          map("n", "<leader>hS", gs.stage_buffer)
+          map("n", "<leader>hS", gs.stage_buffer, "Git: Stage buffer")
           -- Undo stage
-          map("n", "<leader>hu", gs.undo_stage_hunk)
+          map("n", "<leader>hu", gs.undo_stage_hunk, "Git: Undo stage hunk")
           -- Preview hunk
-          map("n", "<leader>hp", gs.preview_hunk)
+          map("n", "<leader>hp", gs.preview_hunk, "Git: Preview hunk")
           -- Jump to the next / previous diff hunk (差异点)
-          map("n", "]h", function() gs.nav_hunk("next") end)
-          map("n", "[h", function() gs.nav_hunk("prev") end)
+          map("n", "]h", function() gs.nav_hunk("next") end, "Git: Next hunk")
+          map("n", "[h", function() gs.nav_hunk("prev") end, "Git: Previous hunk")
           -- Blame line
-          map("n", "<leader>hb", gs.blame_line)
+          map("n", "<leader>hb", gs.blame_line, "Git: Blame line")
         end,
       })
     end,

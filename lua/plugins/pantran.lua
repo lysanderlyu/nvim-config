@@ -21,7 +21,8 @@ return {
       local actions = require("pantran.ui.actions")
 
       -- Translate a motion (e.g., <leader>trip to translate a paragraph)
-      vim.keymap.set("n", "<leader>tr", pantran.motion_translate, opts)
+      vim.keymap.set("n", "<leader>tr", pantran.motion_translate,
+        vim.tbl_extend("force", opts, { desc = "Translate motion" }))
 
       -- Translate current line (<leader>tl is move tab right)
       vim.keymap.set("n", "<leader>ty", function()
@@ -29,7 +30,8 @@ return {
       end, { noremap = true, silent = true, expr = true, desc = "Translate current line" })
 
       -- Translate selection in visual mode
-      vim.keymap.set("x", "<leader>tr", pantran.motion_translate, opts)
+      vim.keymap.set("x", "<leader>tr", pantran.motion_translate,
+        vim.tbl_extend("force", opts, { desc = "Translate selection" }))
 
       -- Quickly translate the current word
       vim.keymap.set("n", "T", function()

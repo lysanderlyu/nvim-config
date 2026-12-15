@@ -118,7 +118,7 @@ return {
       vim.keymap.set('n', '<F11>', function() dap.step_into() end, { desc = "Debug: Step Into" })
       vim.keymap.set('n', '<F12>', function() dap.step_out() end, { desc = "Debug: Step Out" })
       vim.keymap.set('n', '<Leader>b', function() dap.toggle_breakpoint() end, { desc = "Debug: Toggle Breakpoint" })
-      vim.keymap.set('n', '<Leader>B', function() require('dap').set_breakpoint() end)
+      vim.keymap.set('n', '<Leader>B', function() require('dap').set_breakpoint() end, { desc = "Debug: Set Breakpoint" })
       vim.keymap.set('n', '<Leader>dap', function() dap.repl.open() end, { desc = "Debug: Open REPL" })
       vim.keymap.set('n', '<Leader>du', function() dapui.toggle() end, { desc = "Debug: Toggle UI" })
       vim.keymap.set('n', '<Leader>dr', function()

@@ -26,15 +26,15 @@ return {
           else
             print("Not in a git repository!")
           end
-        end, { silent = true })
-        vim.keymap.set("n", "<leader>gs", ":Git<CR>")           -- git status
-        vim.keymap.set("n", "<leader>gz", ":Git stash -- %<CR>")           -- stash current file (gS is DiffBandit)
-        vim.keymap.set("n", "<leader>gSa", ":Git stash<CR>")           -- git stash 
-        vim.keymap.set("n", "<leader>gSp", ":Git stash pop<CR>")           -- git stash pop
-        vim.keymap.set("n", "<leader>gcm", ":Git commit<CR>")    -- commit
-        vim.keymap.set("n", "<leader>gp", ":Git pull<CR>")      -- push
-        vim.keymap.set("n", "<leader>gLa", ":Git log --graph --all -1000<CR>")       -- log
-        vim.keymap.set("n", "<leader>gbl", ":Git blame<CR>")     -- blame
+        end, { silent = true, desc = "Git: push current branch to origin" })
+        vim.keymap.set("n", "<leader>gs", ":Git<CR>", { desc = "Git: status" })
+        vim.keymap.set("n", "<leader>gz", ":Git stash -- %<CR>", { desc = "Git: stash current file" })
+        vim.keymap.set("n", "<leader>gSa", ":Git stash<CR>", { desc = "Git: stash" })
+        vim.keymap.set("n", "<leader>gSp", ":Git stash pop<CR>", { desc = "Git: stash pop" })
+        vim.keymap.set("n", "<leader>gcm", ":Git commit<CR>", { desc = "Git: commit" })
+        vim.keymap.set("n", "<leader>gp", ":Git pull<CR>", { desc = "Git: pull" })
+        vim.keymap.set("n", "<leader>gLa", ":Git log --graph --all -1000<CR>", { desc = "Git: log graph (all branches)" })
+        vim.keymap.set("n", "<leader>gbl", ":Git blame<CR>", { desc = "Git: blame" })
 
         -- Ctrl-Enter: open the commit that last changed the current line (extends :Git blame <CR>)
         -- Never attach on fugitive buffers — keep original fugitive <CR>/O shortcuts.
@@ -111,14 +111,14 @@ return {
             end)
           end,
         })
-        vim.keymap.set("n", "<leader>ga", ":Git add %<CR>")
-        vim.keymap.set("n", "<leader>gA", ":Git add -A<CR>")
-        vim.keymap.set("n", "<leader>gco", ":Git checkout %<CR>")
-        vim.keymap.set("n", "<leader>gr", ":Git reset --mixed -- %<CR>")
-        vim.keymap.set("n", "<leader>gra", ":Git reset --mixed<CR>")
-        vim.keymap.set("n", "<leader>grs", ":Git reset --soft HEAD~1<CR>")
-        vim.keymap.set("n", "<leader>grd", ":Git reset --hard HEAD~1<CR>")
-        vim.keymap.set("n", "<leader>grb", ":Git rebase -i --fork-point<CR>")   -- Rebase the current branch from where it was born
+        vim.keymap.set("n", "<leader>ga", ":Git add %<CR>", { desc = "Git: add current file" })
+        vim.keymap.set("n", "<leader>gA", ":Git add -A<CR>", { desc = "Git: add all" })
+        vim.keymap.set("n", "<leader>gco", ":Git checkout %<CR>", { desc = "Git: checkout current file" })
+        vim.keymap.set("n", "<leader>gr", ":Git reset --mixed -- %<CR>", { desc = "Git: reset current file (mixed)" })
+        vim.keymap.set("n", "<leader>gra", ":Git reset --mixed<CR>", { desc = "Git: reset (mixed)" })
+        vim.keymap.set("n", "<leader>grs", ":Git reset --soft HEAD~1<CR>", { desc = "Git: reset --soft HEAD~1" })
+        vim.keymap.set("n", "<leader>grd", ":Git reset --hard HEAD~1<CR>", { desc = "Git: reset --hard HEAD~1" })
+        vim.keymap.set("n", "<leader>grb", ":Git rebase -i --fork-point<CR>", { desc = "Git: rebase -i --fork-point" })
     end,
   }
 }
