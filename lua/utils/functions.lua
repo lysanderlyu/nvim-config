@@ -31,13 +31,33 @@ function M.two_file_windows()
 end
 
 -----------------------------------------------------------
--- Enable Neovim's built-in diff (:diffthis) for exactly two
+-- Toggle Neovim's built-in diff (:diffthis) for exactly two
 -- file windows. :diffthis also sets scrollbind/cursorbind.
+-- Pressing it again when both windows are already diffing
+-- turns diff mode off for those windows.
 -----------------------------------------------------------
 function M.DiffTwoWindows()
   local wins = M.two_file_windows()
   if #wins ~= 2 then
     vim.notify("Exactly two file windows must be open in this tab", vim.log.levels.WARN)
+    return
+  end
+
+  local both_diffing = true
+  for _, win in ipairs(wins) do
+    if not vim.api.nvim_get_option_value("diff", { win = win }) then
+      both_diffing = false
+      break
+    end
+  end
+
+  if both_diffing then
+    for _, win in ipairs(wins) do
+      vim.api.nvim_win_call(win, function()
+        vim.cmd("diffoff")
+      end)
+    end
+    vim.notify("Diff mode disabled for this tab", vim.log.levels.INFO)
     return
   end
 
@@ -60,7 +80,7 @@ end
 -----------------------------------------------------------
 -- Keymaps. <leader>;D is bound to DiffBandit in configs/keymaps.lua.
 -----------------------------------------------------------
-vim.keymap.set("n", "<leader>;d", M.DiffTwoWindows, { desc = "Neovim diff: diff the two file windows" })
+vim.keymap.set("n", "<leader>;d", M.DiffTwoWindows, { desc = "Neovim diff: toggle diff for the two file windows" })
 vim.keymap.set("n", "<leader>;C", M.CancelDiff, { desc = "Neovim diff: cancel diff mode" })
 
 return M
