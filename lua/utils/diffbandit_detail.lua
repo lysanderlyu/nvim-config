@@ -12,6 +12,36 @@ local M = {}
 local text = require("diffbandit.util.text")
 local document = require("diffbandit.util.document")
 
+---The hunk keys are buffer-local on the real file buffers, so they outlive
+---the DiffBandit session (and apply in any tab showing the same file). Only
+---act while the cursor is in this session's own pane; otherwise let the
+---global :diffget / :diffput behaviour run so native diff (`<leader>;d`)
+---keeps working on the same buffer.
+---@param session table
+---@return boolean
+local function in_session_window(session)
+  if type(session) ~= "table" or session.disposed then
+    return false
+  end
+  local win = vim.api.nvim_get_current_win()
+  return win == session.left_win or win == session.right_win
+end
+
+---Set a buffer-local hunk key on `buf` through DiffBandit's keymap tracker
+---when available, so the session's dispose restores/removes it on close.
+---@param session table
+---@param buf integer
+---@param lhs string
+---@param rhs string|fun()
+---@param opts table
+local function set_session_key(session, buf, lhs, rhs, opts)
+  if type(session.set_buffer_keymap) == "function" then
+    session:set_buffer_keymap("n", buf, lhs, rhs, opts)
+  else
+    vim.keymap.set("n", lhs, rhs, vim.tbl_extend("force", opts, { buffer = buf }))
+  end
+end
+
 ---The hunk under the cursor (same window/meta lookup DiffBandit itself uses).
 ---@param session table
 ---@return table|nil hunk
@@ -172,6 +202,10 @@ function M.attach_keys(session, opts)
     end
   end
   local function get_hunk()
+    if not in_session_window(session) then
+      vim.cmd("diffget")
+      return
+    end
     local side = focused_side()
     if side == "right" then
       apply("left", "right")
@@ -180,6 +214,10 @@ function M.attach_keys(session, opts)
     end
   end
   local function put_hunk()
+    if not in_session_window(session) then
+      vim.cmd("diffput")
+      return
+    end
     local side = focused_side()
     if side == "right" then
       apply("right", "left")
@@ -190,22 +228,20 @@ function M.attach_keys(session, opts)
   local function bind()
     for _, buf in ipairs({ session.left_buf, session.right_buf }) do
       if buf and vim.api.nvim_buf_is_valid(buf) then
-        vim.keymap.set("n", "<leader>dg", get_hunk, {
-          buffer = buf,
+        set_session_key(session, buf, "<leader>dg", get_hunk, {
           silent = true,
           desc = "DiffBandit: get other side's hunk",
         })
-        vim.keymap.set("n", "<leader>dp", put_hunk, {
-          buffer = buf,
+        set_session_key(session, buf, "<leader>dp", put_hunk, {
           silent = true,
           desc = "DiffBandit: put hunk to other side",
         })
-        vim.keymap.set("n", ">>", function()
+        set_session_key(session, buf, ">>", function()
           apply("left", "right")
-        end, { buffer = buf, silent = true, desc = "DiffBandit: apply left hunk to right" })
-        vim.keymap.set("n", "<<", function()
+        end, { silent = true, desc = "DiffBandit: apply left hunk to right" })
+        set_session_key(session, buf, "<<", function()
           apply("right", "left")
-        end, { buffer = buf, silent = true, desc = "DiffBandit: apply right hunk to left" })
+        end, { silent = true, desc = "DiffBandit: apply right hunk to left" })
       end
     end
   end
@@ -247,6 +283,10 @@ function M.attach_git_keys(session)
     end
   end
   local function get_hunk()
+    if not in_session_window(session) then
+      vim.cmd("diffget")
+      return
+    end
     local side = focused_side()
     if side == "right" then
       session:apply_left_hunk()
@@ -255,6 +295,10 @@ function M.attach_git_keys(session)
     end
   end
   local function put_hunk()
+    if not in_session_window(session) then
+      vim.cmd("diffput")
+      return
+    end
     local side = focused_side()
     if side == "right" then
       session:apply_right_hunk()
@@ -265,13 +309,11 @@ function M.attach_git_keys(session)
   local function bind()
     for _, buf in ipairs({ session.left_buf, session.right_buf }) do
       if buf and vim.api.nvim_buf_is_valid(buf) then
-        vim.keymap.set("n", "<leader>dg", get_hunk, {
-          buffer = buf,
+        set_session_key(session, buf, "<leader>dg", get_hunk, {
           silent = true,
           desc = "DiffBandit: get other side's hunk",
         })
-        vim.keymap.set("n", "<leader>dp", put_hunk, {
-          buffer = buf,
+        set_session_key(session, buf, "<leader>dp", put_hunk, {
           silent = true,
           desc = "DiffBandit: put hunk to other side",
         })
@@ -347,8 +389,8 @@ local function bind_readonly_notice(session)
   end
   for _, buf in ipairs({ session.left_buf, session.right_buf }) do
     if buf and vim.api.nvim_buf_is_valid(buf) then
-      vim.keymap.set("n", "<leader>dg", notice, { buffer = buf, silent = true })
-      vim.keymap.set("n", "<leader>dp", notice, { buffer = buf, silent = true })
+      set_session_key(session, buf, "<leader>dg", notice, { silent = true })
+      set_session_key(session, buf, "<leader>dp", notice, { silent = true })
     end
   end
 end
