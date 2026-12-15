@@ -37,7 +37,24 @@ vim.keymap.set(
 )
 
 -- tab keymaps
-vim.keymap.set("n", "<leader>tq", ":tabclose<cr>", { desc = "Close tab" })
+-- :tabclose moves to the tab on the right of the closed one. Step left first
+-- so closing a tab lands on the previous tab instead.
+vim.keymap.set("n", "<leader>tq", function()
+  local cur = vim.fn.tabpagenr()
+  if vim.fn.tabpagenr("$") == 1 then
+    vim.notify("Cannot close last tab", vim.log.levels.WARN)
+    return
+  end
+  if cur > 1 then
+    vim.cmd("tabprevious")
+  end
+  local ok, err = pcall(vim.cmd, "tabclose " .. cur)
+  if not ok then
+    -- The tab still exists, so put focus back where it was before reporting.
+    vim.cmd("tabnext " .. cur)
+    vim.notify(err, vim.log.levels.ERROR)
+  end
+end, { desc = "Close tab (keep previous tab)" })
 vim.keymap.set("n", "<leader>;0", ":tablast<cr>", { desc = "Last Tab" })
 for i = 1, 9 do
   vim.keymap.set("n", ";" .. i, ":tabn " .. i .. "<CR>", { desc = "Go to tab " .. i })
