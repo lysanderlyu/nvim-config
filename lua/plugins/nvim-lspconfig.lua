@@ -77,7 +77,6 @@ return {
         "vimls",                    -- vimls
         "pyright",                  -- Python
         "bashls",                   -- Bash
-        -- "jdtls",                    -- Java (disabled)
         "lua_ls",                   -- Lua
         "jsonls",                   -- JSON
         "yamlls",                   -- yaml
@@ -90,6 +89,10 @@ return {
         "sqlls",                    -- Sql
         "systemd_lsp",              -- Systemd
         }
+        -- Not enabled automatically (e.g. jdtls comes from Homebrew on PATH).
+        -- Turn one on for the current Neovim instance with Neovim's built-in
+        -- `:lsp enable <server>` (e.g. `:lsp enable jdtls`).
+        local opt_in_servers = { "jdtls" }
         -- Register BitBake LSP
         vim.lsp.config("bitbake_language_server", {
             cmd = { 
@@ -110,14 +113,118 @@ return {
           end
         end
 
-        for _, server in ipairs(servers) do
-            local markers = vim.lsp.config[server].root_markers
+        -- Extra root markers on top of the nvim-lspconfig defaults.
+        local extra_root_markers = {
+            -- Android projects built without Gradle/Maven and not in git
+            -- (e.g. a hand-written build.sh) only have AndroidManifest.xml.
+            jdtls = { "AndroidManifest.xml" },
+        }
+
+        local function configure(server)
+            local markers = vim.deepcopy(vim.lsp.config[server].root_markers or {})
+            for _, marker in ipairs(extra_root_markers[server] or {}) do
+                markers[#markers + 1] = marker
+            end
             vim.lsp.config(server, {
                 on_attach = on_attach_common,
                 root_dir = root_dir_skip_special_uri(markers),
             })
+        end
+
+        -- Android projects built with a custom script (AndroidManifest.xml +
+        -- build.sh, no Gradle/Maven) are imported by jdtls as invisible
+        -- projects. Tell it where the sources and generated R.java live, and
+        -- put the SDK's android.jar (and stubs sources) on the classpath.
+        local function android_jdtls_settings(root)
+            if not root then
+                return nil
+            end
+            if vim.fn.filereadable(root .. "/AndroidManifest.xml") ~= 1 then
+                return nil
+            end
+            local build_sh = root .. "/build.sh"
+            local build_lines = {}
+            local build_text = ""
+            if vim.fn.filereadable(build_sh) == 1 then
+                build_lines = vim.fn.readfile(build_sh)
+                build_text = table.concat(build_lines, "\n")
+            end
+
+            local sdk
+            for _, line in ipairs(build_lines) do
+                sdk = line:match('^%s*SDK="([^"]+)"') or line:match("^%s*SDK=([^%s]+)")
+                if sdk then
+                    break
+                end
+            end
+            sdk = sdk or vim.env.ANDROID_HOME or vim.env.ANDROID_SDK_ROOT
+            if not sdk then
+                return nil
+            end
+
+            local platform = build_text:match("platforms/android%-(%d+)")
+            local platforms_dir = sdk .. "/platforms"
+            local chosen = platforms_dir .. "/android-" .. (platform or "")
+            if not platform or vim.fn.isdirectory(chosen) ~= 1 then
+                local candidates = vim.fn.glob(platforms_dir .. "/android-*", false, true)
+                table.sort(candidates)
+                chosen = candidates[#candidates]
+            end
+            if not chosen then
+                return nil
+            end
+            local jar = chosen .. "/android.jar"
+            if vim.fn.filereadable(jar) ~= 1 then
+                return nil
+            end
+
+            local referenced = { include = { jar } }
+            local stubs = chosen .. "/android-stubs-src.jar"
+            if vim.fn.filereadable(stubs) == 1 then
+                referenced.sources = { [jar] = stubs }
+            end
+
+            return {
+                java = {
+                    project = {
+                        sourcePaths = { "src", "gen" },
+                        outputPath = "build/classes",
+                        referencedLibraries = referenced,
+                    },
+                    symbols = {
+                        -- JDT LS omits method declarations from workspace/symbol
+                        -- unless this preference is enabled.
+                        includeSourceMethodDeclarations = true,
+                    },
+                },
+            }
+        end
+
+        vim.lsp.config("jdtls", {
+            -- Keep a settings table so before_init can fill it in place: the
+            -- client copies config.settings into client.settings before
+            -- running before_init, then sends it via
+            -- workspace/didChangeConfiguration right after initialize.
+            settings = {},
+            before_init = function(_, config)
+                local settings = android_jdtls_settings(config.root_dir)
+                if not settings then
+                    return
+                end
+                for key, value in pairs(settings) do
+                    config.settings[key] = vim.tbl_deep_extend("force", config.settings[key] or {}, value)
+                end
+            end,
+        })
+
+        for _, server in ipairs(servers) do
+            configure(server)
             vim.lsp.enable(server)
         end
+        for _, server in ipairs(opt_in_servers) do
+            configure(server)
+        end
+
     end,
   }
 }

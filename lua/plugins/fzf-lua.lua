@@ -414,10 +414,12 @@ return {
         yank = yank:gsub("^%s*(.-)%s*$", "%1")
         yank = yank:gsub("[^%w_]+", "")
       
-        require("fzf-lua").lsp_live_workspace_symbols({
+        require("fzf-lua").lsp_workspace_symbols({
+          -- jdtls returns no symbols for an empty query; '*' returns all types.
+          -- Filtering after opening is done locally by fzf.
+          lsp_query = "*",
           -- symbols = { "Struct", "TypeAlias", "Enum", "Class" },
           previewer = "builtin",
-          -- query = yank,
           winopts = {
             width = 0.9,
             height = 0.9,
@@ -429,7 +431,24 @@ return {
             },
           },
         })
-      end, { desc = "Live workspace symbols (clangd, seeded)" })
+      end, { desc = "Workspace symbols (show all types, filter locally)" })
+
+      vim.keymap.set("n", "<leader>lo", function()
+        require("fzf-lua").lsp_document_symbols({
+          -- All types, methods and fields of the current file; fzf filters locally.
+          previewer = "builtin",
+          winopts = {
+            width = 0.9,
+            height = 0.9,
+            layout = "horizontal",
+            preview = {
+              layout = "vertical",
+              vertical = "right:55%",
+              scrollbar = "float",
+            },
+          },
+        })
+      end, { desc = "Document symbols (current file: types, methods, fields)" })
 
       vim.keymap.set("n", "<leader>fb", function()
         -- Same path/file actions as <leader>ff; Enter still jumps tab or opens new tab.
