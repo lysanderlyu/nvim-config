@@ -179,8 +179,26 @@ return {
             end
 
             local referenced = { include = { jar } }
+            -- Prefer real AOSP sources when available; fall back to the SDK stubs.
+            -- Override with $ANDROID_AOSP_SRC if the tree lives elsewhere.
+            local function usable_src(path)
+                return path and path ~= ""
+                    and (vim.fn.isdirectory(path) == 1 or vim.fn.filereadable(path) == 1)
+            end
+            local aosp_src = vim.env.ANDROID_AOSP_SRC
+            if not usable_src(aosp_src) then
+                local merged = "/Volumes/Apps/Android/aosp-src/aosp11-frameworks-base-java-src.zip"
+                local core = "/Users/lysander/mnt/Android109/Work/rk3568-android11-kernel-4.19.193/frameworks/base/core/java"
+                if usable_src(merged) then
+                    aosp_src = merged
+                elseif usable_src(core) then
+                    aosp_src = core
+                end
+            end
             local stubs = chosen .. "/android-stubs-src.jar"
-            if vim.fn.filereadable(stubs) == 1 then
+            if usable_src(aosp_src) then
+                referenced.sources = { [jar] = aosp_src }
+            elseif vim.fn.filereadable(stubs) == 1 then
                 referenced.sources = { [jar] = stubs }
             end
 
