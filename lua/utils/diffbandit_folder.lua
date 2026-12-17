@@ -102,6 +102,10 @@ function M.bind_panes(session)
     return
   end
   session._panes_bound = true
+  -- Default folder view to changed rows only (plugin default is "all").
+  if session.filter == "all" and type(session.set_filter) == "function" then
+    session:set_filter("differences")
+  end
   for _, win in ipairs({ session.left_win, session.right_win }) do
     if win and vim.api.nvim_win_is_valid(win) then
       vim.wo[win].scrollbind = true
