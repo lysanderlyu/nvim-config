@@ -4,7 +4,7 @@ local function on_attach_common(client, bufnr)
     -- Go to definition
     -- vim.keymap.set('n', '<leader>ls', vim.lsp.buf.definition, opts)
     vim.keymap.set("n", "<leader>ls", function()
-        local params = vim.lsp.util.make_position_params()
+        local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
         vim.lsp.buf_request(0, "textDocument/definition", params, function(err, result, ctx, _)
             if err or not result or vim.tbl_isempty(result) then
                 print("Definition not found")
@@ -14,13 +14,13 @@ local function on_attach_common(client, bufnr)
             local def = result[1]
             -- Open in horizontal split
             vim.cmd("vsplit")  -- horizontal split
-            vim.lsp.util.jump_to_location(def, "utf-8")
+            vim.lsp.util.show_document(def, client.offset_encoding, { focus = true })
         end)
     end, vim.tbl_extend("force", opts, { desc = "LSP: Go to definition" }))
 
     -- Go to implementation
     vim.keymap.set("n", "<leader>li", function()
-        local params = vim.lsp.util.make_position_params()
+        local params = vim.lsp.util.make_position_params(0, client.offset_encoding)
         vim.lsp.buf_request(0, "textDocument/implementation", params, function(err, result, ctx, _)
             if err or not result or vim.tbl_isempty(result) then
                 print("Implementation not found")
@@ -30,7 +30,7 @@ local function on_attach_common(client, bufnr)
             local impl = result[1]  -- pick the first implementation
             -- Open in horizontal split (top/bottom)
             vim.cmd("vsplit")
-            vim.lsp.util.jump_to_location(impl, "utf-8")
+            vim.lsp.util.show_document(impl, client.offset_encoding, { focus = true })
         end)
     end, vim.tbl_extend("force", opts, { desc = "LSP: Go to implementation" }))
 
