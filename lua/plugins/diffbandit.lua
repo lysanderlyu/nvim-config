@@ -56,11 +56,11 @@ return {
           if count > 0 and index then
             if direction == "next" and index >= count then
               self:goto_chunk(1)
-              vim.notify("已到文件末尾，从文件头部开始", vim.log.levels.INFO)
+              vim.notify("end of file; starting from the top", vim.log.levels.INFO)
               return
             elseif direction == "prev" and index <= 1 then
               self:goto_chunk(count)
-              vim.notify("已到文件开头，跳到最后一个差异点", vim.log.levels.INFO)
+              vim.notify("start of file; jumping to the last change", vim.log.levels.INFO)
               return
             end
           end
