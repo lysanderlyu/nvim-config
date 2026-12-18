@@ -45,6 +45,31 @@ return {
         },
       })
 
+      -- ]c / [c at the last / first hunk wrap around inside the same file
+      -- (notify, no "open next file with changes?" prompt and no jump to the
+      -- next queued file). ]f / [f still switch files when there is a queue.
+      local Session = require("diffbandit.session")
+      local function wrap_chunk_nav(original, direction)
+        return function(self, ...)
+          local count = self.view and #(self.view.chunks or {}) or 0
+          local index = self.current_chunk
+          if count > 0 and index then
+            if direction == "next" and index >= count then
+              self:goto_chunk(1)
+              vim.notify("已到文件末尾，从文件头部开始", vim.log.levels.INFO)
+              return
+            elseif direction == "prev" and index <= 1 then
+              self:goto_chunk(count)
+              vim.notify("已到文件开头，跳到最后一个差异点", vim.log.levels.INFO)
+              return
+            end
+          end
+          return original(self, ...)
+        end
+      end
+      Session.goto_next_chunk = wrap_chunk_nav(Session.goto_next_chunk, "next")
+      Session.goto_prev_chunk = wrap_chunk_nav(Session.goto_prev_chunk, "prev")
+
       -- Diff the two paths marked with `b` in nvim-tree (see
       -- utils.diffbandit_marks): folders open the folder diff, files a file diff.
       vim.api.nvim_create_user_command("DiffBanditMarked", function()
