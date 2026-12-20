@@ -100,10 +100,18 @@ vim.keymap.set("n", "<leader>;D", function()
   end)
   local left = vim.api.nvim_win_get_buf(wins[1].win)
   local right = vim.api.nvim_win_get_buf(wins[2].win)
-  -- Both sides stay real editable buffers (diffbandit_buffers), unlike
-  -- DiffBandit's buffers() session whose left pane is a read-only snapshot.
-  local session, err = require("utils.diffbandit_buffers").open(left, right)
-  if not session then
+  -- Both sides stay real editable buffers: DiffBandit's buffers() with
+  -- editable_left (v0.5.0+) keeps the left pane on the real buffer and maps
+  -- `u` to normal buffer undo.
+  local opened, session, err = pcall(
+    require("diffbandit").buffers,
+    left,
+    right,
+    { editable_left = true }
+  )
+  if not opened then
+    vim.notify("DiffBandit: " .. tostring(session), vim.log.levels.WARN)
+  elseif not session then
     vim.notify("DiffBandit: " .. tostring(err or "no diff"), vim.log.levels.WARN)
   end
 end, vim.tbl_extend("force", opts, { desc = "DiffBandit: diff the two file windows" }))

@@ -1,22 +1,33 @@
 return {
   {
     "CoreyKaylor/diffbandit.nvim",
-    tag = "v0.3.0", -- pin to latest release; bump manually after reading changelog
+    tag = "v0.5.0", -- pin to latest release; bump manually after reading changelog
     module = "diffbandit", -- let require("diffbandit") lazily load it
     cmd = {
       "DiffBandit",
       "DiffBanditBuffers",
+      "DiffBanditFromDiff",
+      "DiffBanditOrig",
       "DiffBanditFolderDiff",
       "DiffBanditGit",
+      "DiffBanditGitFolder",
       "DiffBanditGitCurrent",
       "DiffBanditCommitPanel",
       "DiffBanditGitMenu",
       "DiffBanditGitLog",
+      "DiffBanditGitBranches",
+      "DiffBanditGitStashes",
+      "DiffBanditGitRebase",
+      "DiffBanditGitReflog",
+      "DiffBanditJjOps",
       "DiffBanditGitCommit",
       "DiffBanditGitCompare",
       "DiffBanditGitCheckout",
       "DiffBanditMerge",
+      "DiffBanditClose",
       "DiffBanditLaunch",
+      "DiffBanditInstallNative",
+      "DiffBanditNativeStatus",
       "DiffBanditMarked",
       "DiffBanditMarkClear",
     },
@@ -79,16 +90,17 @@ return {
         require("utils.diffbandit_marks").clear()
       end, { desc = "DiffBandit: clear the nvim-tree A/B marks" })
 
-      -- :DiffBanditGit shows the repo's changes as a folder overview (HEAD
+      -- :DiffBanditGitFolder shows the repo's changes as a folder overview (HEAD
       -- snapshot left, working tree right) instead of jumping into the first
       -- changed file's diff. The nearest repo of the current buffer is used,
       -- like <leader>gS; file rows open DiffBandit's git file view against the
       -- editable working tree, so hunks can be applied with <leader>dg /
       -- <leader>dp (aliases for the direction-aware apply actions).
-      vim.api.nvim_create_user_command("DiffBanditGit", function(opts)
+      -- (Upstream owns :DiffBanditGit, hence the different name.)
+      vim.api.nvim_create_user_command("DiffBanditGitFolder", function(opts)
         if #opts.fargs > 0 then
           vim.notify(
-            "DiffBanditGit: flags and pathspecs are not supported by the folder overview",
+            "DiffBanditGitFolder: flags and pathspecs are not supported by the folder overview",
             vim.log.levels.WARN
           )
           return
@@ -99,7 +111,6 @@ return {
         end
       end, {
         nargs = "*",
-        force = true,
         desc = "DiffBandit: git changes as a folder overview",
       })
 
@@ -141,7 +152,8 @@ return {
 
       -- DiffBandit binds its own pane keys, so map <leader>dg / <leader>dp to
       -- get/put in every file session. Git sessions use DiffBandit's
-      -- direction-aware actions; the others copy hunks between real files.
+      -- direction-aware hunk actions; file/buffer sessions use its editable
+      -- file/buffer hunk actions (both sides are editable since v0.5.0).
       local git_sessions = {
         git = true,
         git_file = true,
@@ -151,6 +163,7 @@ return {
       local file_sessions = {
         files = true,
         buffers = true,
+        orig = true,
       }
       local function bind_hunk_keys(method, session)
         if type(session) ~= "table" or not (session.left_buf and session.right_buf) then
@@ -177,7 +190,9 @@ return {
         "git_commit",
         "git_compare",
         "git_compare_branches",
+        "orig",
         "merge",
+        "merge_files",
         "folder_diff",
       }) do
         local original = diffbandit[method]

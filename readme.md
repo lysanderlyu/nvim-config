@@ -314,7 +314,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `s` | 切换状态过滤 |
 | `q` | 关闭对比 |
 
-文件对比（详情）里，右侧是真实文件缓冲区，可直接编辑；`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）把当前 hunk 从一侧复制到另一侧并写盘：
+文件对比（详情）里，两侧都是真实文件缓冲区，可直接编辑；`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）把当前 hunk 从一侧复制到另一侧（作为普通编辑写入目标缓冲区，`u` 撤销，`:w` 才写盘；文件夹详情里保存后文件夹视图会自动刷新）：
 `dg` 从另一侧取到当前侧，`dp` 把当前侧推到另一侧。文件只有一侧存在时仍使用只读的默认详情视图。
 
 在 DiffBandit 的 commit / compare review 里：`<CR>` 聚焦 diff，`C` 回到文件列表，`]f` / `[f` 切换文件，`]c` / `[c` 跳转 hunk，`q` 关闭整个 review。review 是只读的，原来的 `<Space>` stage 键已移除，`<Space>` 仍然作为 leader 使用。
@@ -523,6 +523,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 - `:D2`：编译当前 D2 文件为 PNG 并打开
 - `:DiffBanditMarked`：对比 nvim-tree 中用 `b` 标记的 A/B 两个路径（目录用文件夹对比，文件用文件对比）
 - `:DiffBanditMarkClear`：清除 nvim-tree 中的 A/B 标记
+- `:DiffBanditGitFolder`：以 DiffBandit 文件夹视图查看当前仓库改动（HEAD ↔ 工作区），等同 `<leader>gS` 的只读命令入口；`DiffBandit` 自身的 `:DiffBanditGit` 保持上游行为
 - Git / DTB / 对齐命令均绑定快捷键
 
 ---
