@@ -36,6 +36,12 @@ return {
       -- with nowait, so a <Space> default swallows every <leader>… sequence
       -- in its views. Move them to <Tab> (za still expands folders).
       require("diffbandit").setup({
+        -- Scroll each pane on its own; ]c / [c still align both views on the
+        -- chunk. (v0.5.0 turns the lock on by default.)
+        ui = {
+          scroll_lock = false,
+          horizontal_scroll_lock = false,
+        },
         actions = {
           keys = {
             toggle_stage = "<Tab>",
