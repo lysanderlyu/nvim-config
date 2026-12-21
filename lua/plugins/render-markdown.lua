@@ -1,10 +1,6 @@
 return {
   {
-    -- Temporary fork pin for PR #710 (`pipe_table.full_grid`); revert to
-    -- MeanderingProgrammer/render-markdown.nvim once it is merged.
-    "StudentWeis/render-markdown.nvim",
-    branch = "feat/table-full-grid",
-    commit = "d41aad87ddcabfaeb36c7d29d1fa119cb341068e",
+    "MeanderingProgrammer/render-markdown.nvim",
     ft= { "markdown", "Avante", "codecompanion", "copilot-chat" },
     opts = {
       file_types = { "markdown", "Avante", "codecompanion", "copilot-chat" },
@@ -446,7 +442,7 @@ return {
          -- Minimum column width to use for padded or trimmed cell.
          min_width = 0,
          -- Draw a horizontal separator between every body row.
-         full_grid = true,
+         grid = true,
          -- Characters used to replace table border.
          -- Correspond to top(3), delimiter(3), bottom(3), vertical, & horizontal.
          -- stylua: ignore
@@ -467,8 +463,6 @@ return {
          head = 'RenderMarkdownTableHead',
          -- Highlight for everything else, main table rows and the line below.
          row = 'RenderMarkdownTableRow',
-         -- Highlight for inline padding used to add back concealed space.
-         filler = 'RenderMarkdownTableFill',
          -- Determines how the table as a whole is rendered.
          -- | none   | { enabled = false }        |
          -- | normal | { border_enabled = false } |
