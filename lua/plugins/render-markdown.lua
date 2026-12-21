@@ -593,6 +593,36 @@ return {
         end
       end
 
+      -- Upstream 8.15.0 bug: `pipe_table.grid` body separators get the indent
+      -- prefix twice (`data.prefixes` already contains it, and border_row
+      -- prepends `self:indent():line(true)` again), shifting every separator
+      -- right by the indent width. Disable indent only while body borders are
+      -- built. Self-disables once the upstream line is gone.
+      if ok and table_render.border_row then
+        local source = debug.getinfo(table_render.border_row, "S").source
+        local file = io.open((source:gsub("^@", "")), "r")
+        local code = file and file:read("*a") or ""
+        if file then
+          file:close()
+        end
+        if code:find("local output = self:indent():line(true):extend(line):get()", 1, true) then
+          local border_row = table_render.border_row
+          table_render.border_row = function(self, row, position, lines)
+            if position ~= "body" then
+              return border_row(self, row, position, lines)
+            end
+            local indent = self.context.config.indent
+            local enabled = indent.enabled
+            indent.enabled = false
+            local success, err = pcall(border_row, self, row, position, lines)
+            indent.enabled = enabled
+            if not success then
+              error(err)
+            end
+          end
+        end
+      end
+
       -- Aerial opening (or closing) resizes the markdown window, and tables are
       -- wrapped to the width available when they are parsed. render-markdown
       -- debounces updates by *dropping* any that arrive within `debounce` ms of
