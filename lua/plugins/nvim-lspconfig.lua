@@ -218,6 +218,19 @@ return {
             }
         end
 
+        -- Python interpreter for pyright (project config > nearest .venv >
+        -- ~/.venvs/pyright-fallback); see lua/utils/python_env.lua.
+        vim.lsp.config("pyright", {
+            before_init = function(_, config)
+                local py = require("utils.python_env").for_pyright(config.root_dir)
+                if not py then
+                    return
+                end
+                config.settings.python = config.settings.python or {}
+                config.settings.python.pythonPath = py
+            end,
+        })
+
         vim.lsp.config("jdtls", {
             -- Keep a settings table so before_init can fill it in place: the
             -- client copies config.settings into client.settings before

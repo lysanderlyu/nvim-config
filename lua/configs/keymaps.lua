@@ -768,4 +768,28 @@ vim.keymap.set("n", "<leader>db", function()
   end
 end, { desc = "Toggle Dashboard / Smart Back" })
 
+-- Run the current Python file in toggleterm (terminal 3, bottom). The
+-- interpreter follows the same order pyright uses (see utils/python_env.lua):
+-- project's own pyright config > nearest .venv/venv > ~/.venvs/pyright-fallback.
+vim.keymap.set("n", "<leader>rp", function()
+  local file = vim.api.nvim_buf_get_name(0)
+  if vim.bo.filetype ~= "python" or file == "" then
+    vim.notify("Not a Python file", vim.log.levels.WARN)
+    return
+  end
+  local py = require("utils.python_env").resolve_for_file(file)
+  if not py then
+    vim.notify("No Python interpreter found", vim.log.levels.ERROR)
+    return
+  end
+  local dir = vim.fs.dirname(file)
+  local cmd = string.format("%s %s", vim.fn.shellescape(py), vim.fn.shellescape(file))
+  local term = require("toggleterm.terminal").get_or_create_term(3, dir, "horizontal", "python")
+  if not term:is_open() then
+    term:open(20, "horizontal")
+  end
+  term:change_dir(dir)
+  term:send(cmd, true)
+end, { desc = "Run Python file" })
+
 

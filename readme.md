@@ -471,6 +471,7 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
 | `<leader>ac`, `<leader>ae`, `<leader>a{` | 对齐 N 行注释、等号、花括号 |
 | `<leader>cn` | 复制当前文件绝对路径 |
 | `<leader>sc` | 在窗口**下方**打开终端（toggleterm 1 号，horizontal） |
+| `<leader>rp` | 运行当前 Python 文件（toggleterm 3 号，底部；解释器顺序：项目 pyright 配置 → 最近 `.venv`/`venv` → `~/.venvs/pyright-fallback`，与 pyright 一致） |
 | `<leader>sC` | 在窗口**右侧**打开终端（toggleterm 2 号，vertical，宽 80 列） |
 | `<leader>cp` | 编译当前的Plantuml文件并打开生成的PNG |
 | `<leader>cP` | 编译当前的Plantuml文件到PNG但不打开 |
