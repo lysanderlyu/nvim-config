@@ -62,6 +62,59 @@ return {
         },
       })
 
+      -- Folder diff pane lists have no line numbers: the plugin builds them
+      -- with layout.win_opts.source ({ number = false }). Turn them back on
+      -- for the left/right tree buffers only (not the middle status gutter).
+      vim.api.nvim_create_autocmd("BufWinEnter", {
+        group = vim.api.nvim_create_augroup("DiffBanditFolderNumbers", { clear = true }),
+        pattern = "*diffbandit-folder-*",
+        callback = function(args)
+          local buf = args.buf
+          if vim.api.nvim_buf_get_name(buf):find("gutter", 1, true) then
+            return
+          end
+          -- Folder:init() sets its window options right after attaching the
+          -- buffer, so wait one tick before overriding 'number'.
+          vim.schedule(function()
+            if not vim.api.nvim_buf_is_valid(buf) then
+              return
+            end
+            local win = vim.fn.bufwinid(buf)
+            if win == -1 then
+              return
+            end
+            vim.wo[win].number = true
+            vim.wo[win].relativenumber = true
+            vim.wo[win].numberwidth = 3
+          end)
+        end,
+      })
+
+      -- The folder lists paint every row to the full window width, so once
+      -- 'number' takes its columns the right edge (size / mtime / diff count)
+      -- is cut off. Render the text that much narrower than the window.
+      local Folder = require("diffbandit.folder")
+      local folder_render = Folder.render
+      if type(folder_render) == "function" and not Folder._numbers_patched then
+        Folder._numbers_patched = true
+        Folder.render = function(self, ...)
+          local real_width = vim.api.nvim_win_get_width
+          local gutter = math.max(3, #tostring(#(self.visible_rows or {}) + 1)) + 1
+          vim.api.nvim_win_get_width = function(win)
+            local width = real_width(win)
+            if win == self.left_win or win == self.right_win then
+              return math.max(1, width - gutter)
+            end
+            return width
+          end
+          local ok, err = pcall(folder_render, self, ...)
+          vim.api.nvim_win_get_width = real_width
+          if not ok then
+            error(err)
+          end
+        end
+      end
+
       -- ]c / [c at the last / first hunk wrap around inside the same file
       -- (notify, no "open next file with changes?" prompt and no jump to the
       -- next queued file). ]f / [f still switch files when there is a queue.
