@@ -237,6 +237,10 @@ function M.attach_folder(session)
     local child = previous(self, row, context, ...)
     if child and child.tabpage then
       bind_readonly_notice(child)
+      -- One-sided rows (added / deleted) come back through DiffBandit's own
+      -- start_folder_file_diff, bypassing the public-API wrappers in
+      -- lua/plugins/diffbandit.lua that set this flag, so set it here too.
+      pcall(vim.api.nvim_tabpage_set_var, child.tabpage, "diffbandit_no_outline", true)
     end
     return child
   end
