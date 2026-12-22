@@ -259,7 +259,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `<leader>gs` | 打开 Git status, 可git add 和checkout 和reset |
 | `<leader>go` | Git 状态总览窗口；`<C-g>s` stage 当前文件，`<C-g>u` unstage 当前文件，`<C-g>x` checkout 当前文件（不关闭窗口，均只作用于光标下文件）；Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径（Tab 多选时复制全部选中文件），Ctrl+o 用系统应用打开 |
 | `<leader>gb` | Git 分支切换窗口 |
-| `<leader>gS` | 以 DiffBandit 文件夹视图查看当前仓库改动（HEAD ↔ 工作区）；回车打开 DiffBandit 的文件 diff（左侧 HEAD，右侧可直接编辑的工作区文件），用 `<leader>dg`/`<leader>dp` 或 `>>`/`<<` 应用当前 hunk |
+| `<leader>gS` | 以 DiffBandit 改动面板（commit panel）查看当前仓库改动（HEAD ↔ 工作区）：左侧列出改动文件（带暂存/未暂存标记），`j`/`k` 移动即在右侧预览该文件 diff；`<Tab>` stage/unstage 文件或 hunk，`<CR>` 聚焦 diff，`C` 回文件列表，`a` 文件操作，`cc` 提交信息窗口（`:w` 提交），`<leader>dg`/`<leader>dp` 或 `>>`/`<<` 应用当前 hunk，`q` 关闭 |
 | `<leader>gz` | Git stash 当前文件 |
 | `<leader>gSa` | Git stash 所有 |
 | `<leader>gSp` | Git stash pop 恢复最近一次暂存 |
@@ -301,7 +301,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 #### DiffBandit 视图
 
-文件夹对比（Git 文件夹视图：nvim-tree 目录上的 `gd`、`<leader>gS`）打开后的快捷键：
+文件夹对比（Git 文件夹视图：nvim-tree 目录上的 `gd`）打开后的快捷键：
 
 | 快捷键 | 功能 |
 |--------|------|
@@ -335,7 +335,20 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `R` | 重新扫描两个目录并刷新列表 |
 | `q` | 关闭 |
 
-两侧都存在的文件可直接编辑，`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）复制 hunk，`:w` 写盘；只在一侧存在的文件缺失的一侧为空。原来的左树 / 右树双栏文件夹对比仍可用 `:lua require("diffbandit").folder_diff("左目录", "右目录")` 打开；Git 文件夹视图（`gd` / `<leader>gS`）不受影响。
+两侧都存在的文件可直接编辑，`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）复制 hunk，`:w` 写盘；只在一侧存在的文件缺失的一侧为空。原来的左树 / 右树双栏文件夹对比仍可用 `:lua require("diffbandit").folder_diff("左目录", "右目录")` 打开；Git 文件夹视图（nvim-tree 的 `gd`）不受影响。
+
+Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上的 `gS` 只看该目录）也是同样的左侧文件列表 + 右侧预览布局（DiffBandit 的 commit panel）：左侧按「Changes / Unversioned Files」分组并标出暂存状态（`□` 未暂存、`◧` 部分暂存、`▣` 已暂存），`j` / `k` 移动即预览；此面板额外支持暂存与提交：
+
+| 快捷键 | 功能 |
+|--------|------|
+| `j` / `k` | 文件列表移动并预览右侧 diff |
+| `<Tab>` | 文件列表里 stage / unstage 选中文件；diff 里 stage / unstage 当前 hunk；提交信息窗口里切换 amend |
+| `x` | checkout 选中文件：`git checkout -- <file>`，丢弃未暂存修改 / 恢复已删除文件（会先确认）；已有暂存改动时仍按 git checkout 语义只还原工作区，文件没有未暂存改动会提示用 `<Tab>` unstage；未跟踪文件提示用 `a` 删除或忽略 |
+| `<CR>` / `C` | 聚焦 diff / 回到文件列表 |
+| `a` | 文件操作（discard、delete、ignore 等） |
+| `cc` | 聚焦提交信息窗口，`:w` 提交 |
+| `>>` / `<<`、`<leader>dg` / `<leader>dp` | 复制当前 hunk 到右侧 / 左侧 |
+| `R` / `t` / `q` | 刷新、平铺/树切换、关闭 |
 
 在 Git Status 界面时：<leader>gs 打开Git Status的交互界面时的快捷键
 
@@ -540,7 +553,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 - `:DiffBanditMarked`：对比 nvim-tree 中用 `b` 标记的 A/B 两个路径（目录用文件列表 + 预览的目录对比，文件用文件对比）
 - `:DiffBanditFolderDiff`：对比两个本地目录，左侧文件列表，`j`/`k` 移动即在右侧预览 diff（同 `:DiffBanditMarked` 标记两个目录）
 - `:DiffBanditMarkClear`：清除 nvim-tree 中的 A/B 标记
-- `:DiffBanditGitFolder`：以 DiffBandit 文件夹视图查看当前仓库改动（HEAD ↔ 工作区），等同 `<leader>gS` 的只读命令入口；`DiffBandit` 自身的 `:DiffBanditGit` 保持上游行为
+- `:DiffBanditGitFolder`：以 DiffBandit 改动面板查看当前仓库改动（HEAD ↔ 工作区，左侧文件列表 + 右侧预览），等同 `<leader>gS` 的只读命令入口；`DiffBandit` 自身的 `:DiffBanditGit` 保持上游行为
 - Git / DTB / 对齐命令均绑定快捷键
 
 ---
