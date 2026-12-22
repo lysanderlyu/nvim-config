@@ -140,6 +140,26 @@ return {
       Session.goto_next_chunk = wrap_chunk_nav(Session.goto_next_chunk, "next")
       Session.goto_prev_chunk = wrap_chunk_nav(Session.goto_prev_chunk, "prev")
 
+      -- Plain folder diff in the commit-panel layout (left changed-file list,
+      -- j/k previews the diff on the right) instead of the two-tree folder
+      -- comparison. The tree view stays available as
+      -- require("diffbandit").folder_diff(left, right).
+      vim.api.nvim_create_user_command("DiffBanditFolderDiff", function(opts)
+        local args = opts.fargs
+        if #args < 2 then
+          vim.notify("DiffBanditFolderDiff: provide two folder paths", vim.log.levels.ERROR)
+          return
+        end
+        local ok, err = require("utils.diffbandit_dirqueue").open(args[1], args[2])
+        if not ok and err then
+          vim.notify(err, vim.log.levels.WARN)
+        end
+      end, {
+        nargs = "+",
+        complete = "dir",
+        desc = "DiffBandit: diff two folders (file list + preview)",
+      })
+
       -- Diff the two paths marked with `b` in nvim-tree (see
       -- utils.diffbandit_marks): folders open the folder diff, files a file diff.
       vim.api.nvim_create_user_command("DiffBanditMarked", function()

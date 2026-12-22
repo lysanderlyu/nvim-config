@@ -301,7 +301,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 #### DiffBandit 视图
 
-文件夹对比（nvim-tree 目录上的 `gd`，或用 `b` 标记 A/B 后的 `:DiffBanditMarked`）打开后的快捷键：
+文件夹对比（Git 文件夹视图：nvim-tree 目录上的 `gd`、`<leader>gS`）打开后的快捷键：
 
 | 快捷键 | 功能 |
 |--------|------|
@@ -320,6 +320,22 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 在 DiffBandit 的 commit / compare review 里：`<CR>` 聚焦 diff，`C` 回到文件列表，`]f` / `[f` 切换文件，`]c` / `[c` 跳转 hunk，`q` 关闭整个 review。review 是只读的，原来的 `<Space>` stage 键已移除，`<Space>` 仍然作为 leader 使用。
 
 > `:DiffBanditFolderDiff {left} {right}` 只能对比本地路径。需要对比远程主机目录时，先用 `sshfs user@host:/path ~/mnt/remote` 挂载远程目录，或先 `rsync -a --delete user@host:/path/ /tmp/remote-snapshot/` 同步一份快照，再对本地副本做文件夹对比。
+
+普通目录对比（`:DiffBanditFolderDiff {left} {right}`，或在 nvim-tree 中用 `b` 标记 A/B 两个目录后 `:DiffBanditMarked`）是 commit panel 那种布局：左侧列出有差异的文件（`M` 内容不同，`A` 只在右目录，`D` 只在左目录），右侧显示选中文件的 diff，在左侧列表里 `j` / `k` 移动即可预览（50ms 防抖，不用按回车）：
+
+| 快捷键 | 功能 |
+|--------|------|
+| `j` / `k` | 在左侧文件列表移动并向右侧预览该文件 |
+| `<CR>` | 聚焦右侧 diff |
+| `C` | 从 diff 回到左侧文件列表 |
+| `J` / `K` | 光标留在列表，把预览的 diff 向下 / 向上滚半页 |
+| `]c` / `[c` | 预览里跳到下一个 / 上一个 hunk |
+| `]f` / `[f` | 下一个 / 上一个文件 |
+| `t` | 文件列表在平铺 / 目录树之间切换 |
+| `R` | 重新扫描两个目录并刷新列表 |
+| `q` | 关闭 |
+
+两侧都存在的文件可直接编辑，`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）复制 hunk，`:w` 写盘；只在一侧存在的文件缺失的一侧为空。原来的左树 / 右树双栏文件夹对比仍可用 `:lua require("diffbandit").folder_diff("左目录", "右目录")` 打开；Git 文件夹视图（`gd` / `<leader>gS`）不受影响。
 
 在 Git Status 界面时：<leader>gs 打开Git Status的交互界面时的快捷键
 
@@ -521,7 +537,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 ## 六、自定义命令
 
 - `:D2`：编译当前 D2 文件为 PNG 并打开
-- `:DiffBanditMarked`：对比 nvim-tree 中用 `b` 标记的 A/B 两个路径（目录用文件夹对比，文件用文件对比）
+- `:DiffBanditMarked`：对比 nvim-tree 中用 `b` 标记的 A/B 两个路径（目录用文件列表 + 预览的目录对比，文件用文件对比）
+- `:DiffBanditFolderDiff`：对比两个本地目录，左侧文件列表，`j`/`k` 移动即在右侧预览 diff（同 `:DiffBanditMarked` 标记两个目录）
 - `:DiffBanditMarkClear`：清除 nvim-tree 中的 A/B 标记
 - `:DiffBanditGitFolder`：以 DiffBandit 文件夹视图查看当前仓库改动（HEAD ↔ 工作区），等同 `<leader>gS` 的只读命令入口；`DiffBandit` 自身的 `:DiffBanditGit` 保持上游行为
 - Git / DTB / 对齐命令均绑定快捷键
