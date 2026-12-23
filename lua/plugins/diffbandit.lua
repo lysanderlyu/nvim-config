@@ -62,6 +62,41 @@ return {
         },
       })
 
+      -- Entering a diff pane fires WinEnter, and the session handler calls
+      -- document.ensure_language_features(buf, ft), which redoes
+      -- vim.deepcopy(<lsp config>) + vim.lsp.start + :LspStart on every visit
+      -- even when the client is already attached. From the file list ]c / [c
+      -- hops list -> right pane -> list, so each jump paid ~150 ms of repeated
+      -- LSP startup; run it once per buffer + filetype instead.
+      local document = require("diffbandit.util.document")
+      if type(document.ensure_language_features) == "function"
+          and not document._ensure_language_features_patched then
+        document._ensure_language_features_patched = true
+        local ensure_once = document.ensure_language_features
+        local seen = {}
+        document.ensure_language_features = function(bufnr, filetype)
+          local key = tostring(bufnr) .. ":" .. tostring(filetype)
+          if seen[key] then
+            return
+          end
+          seen[key] = true
+          return ensure_once(bufnr, filetype)
+        end
+      end
+
+      -- Snacks' smooth scroll turns each hunk jump into a 300+ ms animated
+      -- scroll that rebuilds the windows step by step. Keep it everywhere
+      -- else, but turn it off inside DiffBandit buffers.
+      vim.api.nvim_create_autocmd({ "BufWinEnter", "BufEnter" }, {
+        group = vim.api.nvim_create_augroup("DiffBanditNoScrollAnim", { clear = true }),
+        callback = function(args)
+          local tab = vim.api.nvim_get_current_tabpage()
+          if vim.t[tab].diffbandit_no_outline then
+            vim.b[args.buf].snacks_scroll = false
+          end
+        end,
+      })
+
       -- Folder diff pane lists have no line numbers: the plugin builds them
       -- with layout.win_opts.source ({ number = false }). Turn them back on
       -- for the left/right tree buffers only (not the middle status gutter).
@@ -139,6 +174,23 @@ return {
       end
       Session.goto_next_chunk = wrap_chunk_nav(Session.goto_next_chunk, "next")
       Session.goto_prev_chunk = wrap_chunk_nav(Session.goto_prev_chunk, "prev")
+
+      -- Pane buffers get swapped on file switch / deferred editable
+      -- materialization; re-apply the no-animation flag after every swap.
+      if type(Session.replace_sources) == "function" and not Session._no_scroll_anim_patched then
+        Session._no_scroll_anim_patched = true
+        local replace_sources = Session.replace_sources
+        Session.replace_sources = function(self, ...)
+          local result = replace_sources(self, ...)
+          local panel = self.panel
+          for _, buf in ipairs({ self.left_buf, self.right_buf, panel and panel.nav_buf }) do
+            if type(buf) == "number" and vim.api.nvim_buf_is_valid(buf) then
+              vim.b[buf].snacks_scroll = false
+            end
+          end
+          return result
+        end
+      end
 
       -- Plain folder diff in the commit-panel layout (left changed-file list,
       -- j/k previews the diff on the right) instead of the two-tree folder
@@ -226,6 +278,12 @@ return {
             and session.tabpage
             and vim.api.nvim_tabpage_is_valid(session.tabpage) then
           pcall(vim.api.nvim_tabpage_set_var, session.tabpage, "diffbandit_no_outline", true)
+          local panel = session.panel
+          for _, buf in ipairs({ session.left_buf, session.right_buf, panel and panel.nav_buf }) do
+            if type(buf) == "number" and vim.api.nvim_buf_is_valid(buf) then
+              vim.b[buf].snacks_scroll = false
+            end
+          end
         end
       end
 
@@ -269,6 +327,8 @@ return {
         "git_commit",
         "git_compare",
         "git_compare_branches",
+        "open_queue",
+        "git_panel",
         "orig",
         "merge",
         "merge_files",

@@ -337,6 +337,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 两侧都存在的文件可直接编辑，`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）复制 hunk，`:w` 写盘；只在一侧存在的文件缺失的一侧为空。原来的左树 / 右树双栏文件夹对比仍可用 `:lua require("diffbandit").folder_diff("左目录", "右目录")` 打开；Git 文件夹视图（nvim-tree 的 `gd`）不受影响。
 
+DiffBandit 的所有视图里关闭了 snacks 的平滑滚动（跳转直接落位，不再逐行动画），并且窗格切回时不会重复做 LSP 初始化，`]c` / `[c` 在左侧列表和 diff 窗格里都即时生效；其他窗口的平滑滚动不受影响。
+
 Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上的 `gS` 只看该目录）也是同样的左侧文件列表 + 右侧预览布局（DiffBandit 的 commit panel）：左侧按「Changes / Unversioned Files」分组并标出暂存状态（`□` 未暂存、`◧` 部分暂存、`▣` 已暂存），`j` / `k` 移动即预览；此面板额外支持暂存与提交：
 
 | 快捷键 | 功能 |
