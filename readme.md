@@ -339,6 +339,8 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 DiffBandit 的所有视图里关闭了 snacks 的平滑滚动（跳转直接落位，不再逐行动画），并且窗格切回时不会重复做 LSP 初始化，`]c` / `[c` 在左侧列表和 diff 窗格里都即时生效；其他窗口的平滑滚动不受影响。
 
+普通目录对比扫描默认跳过预设组里的文件：`git`（`.git` 目录及 `.gitignore` / `.gitattributes` / `.gitmodules` / `.gitkeep` / `.mailmap`）、`binary`（`.o .a .so .ko .bin .img .elf .lib .dll .exe .pyc .pyo .class .jar`）、`build`（`node_modules` / `__pycache__` / `.venv` / `.pytest_cache` 目录及 `.mod .cmd .d .map .log`）、`docs`（`.pdf .doc .docx .xls .xlsx .ppt .pptx`，纯文本 `.md` / `.rst` / `.txt` 不忽略）、`media`（图片/音视频后缀）、`temp`（`.DS_Store`、`Thumbs.db`、`.swp .swo .tmp .bak .orig .rej`）。分组定义在 `lua/utils/diffbandit_dirqueue.lua` 的 `M.ignore_groups`，默认启用 `binary` / `build` / `docs` / `media` / `temp`（`M.ignore_enabled`）；`git` 组另算：左右任一目录向上能找到 `.git`（处于 git 仓库内）时自动开启，非 git 目录不开（`M.ignore_overrides` 存运行时开关）；`M.ignore_dirs` / `M.ignore_suffix` 可加一次性条目，`.git` 目录始终跳过。运行中可用 `:DiffBanditIgnore` 查看各组状态（`✓` 已开启、`○` 未开启），`:DiffBanditIgnore docs` 切换某一组（当前目录对比面板会自动重扫），Tab 补全菜单同样带 `✓` / `○` 标记和 `ignored` / `shown` 提示；等价于 `:lua require("utils.diffbandit_dirqueue").ignore("docs")` 后按 `R`。被忽略但有差异的文件不丢弃：排在左侧列表末尾，行首用 `⊘` 并灰显，可以照常预览和跳转。
+
 Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上的 `gS` 只看该目录）也是同样的左侧文件列表 + 右侧预览布局（DiffBandit 的 commit panel）：左侧按「Changes / Unversioned Files」分组并标出暂存状态（`□` 未暂存、`◧` 部分暂存、`▣` 已暂存），`j` / `k` 移动即预览；此面板额外支持暂存与提交：
 
 | 快捷键 | 功能 |

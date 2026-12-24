@@ -150,6 +150,38 @@ return {
         end
       end
 
+      -- Ignored rows (filtered by the preset ignore groups) stay in the folder
+      -- diff list after the active ones; mark them ⊘ and dim them via a
+      -- display-only overlay so the row text and highlights stay untouched.
+      local Panel = require("diffbandit.panel")
+      local panel_render_nav = Panel.render_nav
+      if type(panel_render_nav) == "function" and not Panel._ignored_rows_patched then
+        Panel._ignored_rows_patched = true
+        Panel.render_nav = function(session, ...)
+          panel_render_nav(session, ...)
+          local panel = session.panel
+          if not (panel and panel.nav_buf and vim.api.nvim_buf_is_valid(panel.nav_buf)) then
+            return
+          end
+          local ns = vim.api.nvim_create_namespace("DiffBanditIgnoredRows")
+          vim.api.nvim_buf_clear_namespace(panel.nav_buf, ns, 0, -1)
+          for i, row in ipairs(panel.rows or {}) do
+            local entry = row.type == "file" and row.entry
+            if entry and entry.ignored then
+              pcall(vim.api.nvim_buf_set_extmark, panel.nav_buf, ns, i - 1, 0, {
+                end_row = i,
+                end_col = 0,
+                hl_group = "Comment",
+                hl_eol = true,
+                priority = 5,
+                virt_text = { { "⊘ ", "Comment" } },
+                virt_text_pos = "overlay",
+              })
+            end
+          end
+        end
+      end
+
       -- ]c / [c at the last / first hunk wrap around inside the same file
       -- (notify, no "open next file with changes?" prompt and no jump to the
       -- next queued file). ]f / [f still switch files when there is a queue.
@@ -220,6 +252,64 @@ return {
       vim.api.nvim_create_user_command("DiffBanditMarkClear", function()
         require("utils.diffbandit_marks").clear()
       end, { desc = "DiffBandit: clear the nvim-tree A/B marks" })
+      -- Toggle a preset ignore group for folder-diff scans at runtime; with no
+      -- argument list which groups are on. Rescans the current panel when open.
+      vim.api.nvim_create_user_command("DiffBanditIgnore", function(opts)
+        local dq = require("utils.diffbandit_dirqueue")
+        local group = vim.trim(opts.args or "")
+        if group == "" then
+          local names = vim.tbl_keys(dq.ignore_groups)
+          table.sort(names)
+          local marked = {}
+          for _, name in ipairs(names) do
+            marked[#marked + 1] = (dq.ignore_state(name) and "✓ " or "○ ") .. name
+          end
+          vim.notify("DiffBandit ignore (✓ on / ○ off): " .. table.concat(marked, "  "), vim.log.levels.INFO)
+          return
+        end
+        local state, err = dq.ignore(group)
+        if not state then
+          vim.notify("DiffBanditIgnore: " .. tostring(err), vim.log.levels.ERROR)
+          return
+        end
+        local refreshed = 0
+        local ok, st = pcall(require, "diffbandit.state")
+        if ok and type(st) == "table" and type(st.sessions) == "table" then
+          for _, s in pairs(st.sessions) do
+            if s._dirqueue and type(s.refresh_git_queue) == "function" then
+              if pcall(function()
+                s:refresh_git_queue()
+              end) then
+                refreshed = refreshed + 1
+              end
+            end
+          end
+        end
+        vim.notify("DiffBandit ignore " .. state .. (refreshed > 0 and " (rescanned)" or ""))
+      end, {
+        nargs = "?",
+        complete = function(arg)
+          local ok, dq = pcall(require, "utils.diffbandit_dirqueue")
+          if not ok or type(dq.ignore_groups) ~= "table" then
+            return {}
+          end
+          local names = vim.tbl_keys(dq.ignore_groups)
+          table.sort(names)
+          local items = {}
+          for _, name in ipairs(names) do
+            if name:find(arg, 1, true) == 1 then
+              local on = dq.ignore_state(name)
+              items[#items + 1] = {
+                word = name,
+                abbr = (on and "✓ " or "○ ") .. name,
+                menu = on and "ignored" or "shown",
+              }
+            end
+          end
+          return items
+        end,
+        desc = "DiffBandit: toggle a folder-diff ignore group",
+      })
 
       -- :DiffBanditGitFolder shows the repo's changes as a folder overview (HEAD
       -- snapshot left, working tree right) instead of jumping into the first

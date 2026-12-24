@@ -10,6 +10,147 @@ local M = {}
 
 local uv = vim.uv or vim.loop
 
+-- Preset ignore groups for the directory scan. Pick the active groups in
+-- `M.ignore_enabled`; `M.ignore_dirs` / `M.ignore_suffix` are extra one-offs.
+-- Each group matches directory names (`dirs`), full base names (`names`, case
+-- insensitive) and file suffixes (`suffixes`, case insensitive).
+M.ignore_groups = {
+  git = {
+    dirs = { ".git" },
+    names = { ".gitignore", ".gitattributes", ".gitmodules", ".gitkeep", ".mailmap" },
+  },
+  binary = {
+    suffixes = {
+      ".o", ".a", ".so", ".ko", ".bin", ".img", ".elf", ".lib",
+      ".dll", ".exe", ".pyc", ".pyo", ".class", ".jar",
+    },
+  },
+  build = {
+    dirs = { "node_modules", "__pycache__", ".venv", ".pytest_cache" },
+    suffixes = { ".mod", ".cmd", ".d", ".map", ".log" },
+  },
+  docs = {
+    suffixes = {
+      ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+    },
+  },
+  media = {
+    suffixes = {
+      ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".webp", ".ico",
+      ".mp3", ".wav", ".mp4", ".mov",
+    },
+  },
+  temp = {
+    names = { ".DS_Store", "Thumbs.db" },
+    suffixes = { ".swp", ".swo", ".tmp", ".bak", ".orig", ".rej" },
+  },
+}
+M.ignore_enabled = { "binary", "build", "docs", "media", "temp" }
+-- Runtime toggles from M.ignore() go here; nil = follow the defaults above.
+M.ignore_overrides = {}
+M.ignore_dirs = {}
+M.ignore_suffix = {}
+-- Roots of the last folder comparison, used to detect git repositories.
+M.ignore_roots = nil
+
+---@param root string|nil
+---@return boolean
+local function is_git_repo(root)
+  if type(root) ~= "string" or root == "" then
+    return false
+  end
+  local dir = root
+  while dir and dir ~= "" do
+    if uv.fs_stat(dir .. "/.git") then
+      return true
+    end
+    local parent = dir:match("^(.*)/[^/]+$")
+    if not parent or parent == "" or parent == dir then
+      return false
+    end
+    dir = parent
+  end
+  return false
+end
+
+---Groups in effect right now. The `git` group is on by default when either
+---side of the comparison lives in a git repository (a `.git` entry at or above
+---the root), unless it was toggled explicitly.
+---@return table<string, boolean>
+local function active_groups()
+  local on = {}
+  for _, g in ipairs(M.ignore_enabled) do
+    on[g] = true
+  end
+  for g, v in pairs(M.ignore_overrides) do
+    if M.ignore_groups[g] then
+      on[g] = v or nil
+    end
+  end
+  local roots = M.ignore_roots
+  if M.ignore_overrides.git == nil and roots and (is_git_repo(roots[1]) or is_git_repo(roots[2])) then
+    on.git = true
+  end
+  return on
+end
+
+local function build_ignore()
+  local dirs, suffixes, names = { [".git"] = true }, {}, {}
+  for _, d in ipairs(M.ignore_dirs or {}) do
+    dirs[d] = true
+  end
+  for _, s in ipairs(M.ignore_suffix or {}) do
+    suffixes[s:lower()] = true
+  end
+  for key in pairs(active_groups()) do
+    local group = M.ignore_groups[key]
+    if group then
+      for _, d in ipairs(group.dirs or {}) do
+        dirs[d] = true
+      end
+      for _, s in ipairs(group.suffixes or {}) do
+        suffixes[s:lower()] = true
+      end
+      for _, n in ipairs(group.names or {}) do
+        names[n:lower()] = true
+      end
+    end
+  end
+  return dirs, suffixes, names
+end
+
+---Toggle one ignore group at runtime. With no `group`, returns the enabled
+---list; with `group` only, toggles it; pass `on` to force a state.
+---Call `R` in the panel (or `:DiffBanditIgnore <group>`) to rescan.
+---@param group string|nil
+---@param on boolean|nil
+---@return string|nil state
+---@return string|nil err
+function M.ignore(group, on)
+  if not group then
+    local on_map = active_groups()
+    local names = vim.tbl_keys(on_map)
+    table.sort(names)
+    return table.concat(names, " ")
+  end
+  if not M.ignore_groups[group] then
+    return nil, "unknown group: " .. group
+      .. " (have: " .. table.concat(vim.tbl_keys(M.ignore_groups), ", ") .. ")"
+  end
+  local current = active_groups()[group] or false
+  if on == nil then
+    on = not current
+  end
+  M.ignore_overrides[group] = on and true or false
+  return group .. (on and " on" or " off")
+end
+
+---@param group string
+---@return boolean
+function M.ignore_state(group)
+  return active_groups()[group] or false
+end
+
 ---@param path string
 ---@return string|nil abs
 ---@return string|nil err
@@ -31,6 +172,19 @@ end
 ---@return table<string, { path: string, size: number, link: string|nil }>
 local function scan(root)
   local entries = {}
+  local ignored_dirs, ignored_suffixes, ignored_names = build_ignore()
+  local function skip_file(name)
+    local lower = name:lower()
+    if ignored_names[lower] then
+      return true
+    end
+    for s in pairs(ignored_suffixes) do
+      if lower:sub(-#s) == s then
+        return true
+      end
+    end
+    return false
+  end
   local function walk(rel)
     local dir = rel == "" and root or (root .. "/" .. rel)
     local handle = uv.fs_scandir(dir)
@@ -47,14 +201,19 @@ local function scan(root)
       local stat = uv.fs_lstat(full)
       if stat then
         if stat.type == "directory" then
-          if name ~= ".git" then
+          if not ignored_dirs[name] then
             walk(child)
           end
         elseif stat.type == "file" then
-          entries[child] = { path = full, size = stat.size or 0 }
+          entries[child] = { path = full, size = stat.size or 0, ignored = skip_file(name) or nil }
         elseif stat.type == "link" then
           local target = uv.fs_readlink(full)
-          entries[child] = { path = full, size = target and #target or 0, link = target or "" }
+          entries[child] = {
+            path = full,
+            size = target and #target or 0,
+            link = target or "",
+            ignored = skip_file(name) or nil,
+          }
         end
       end
     end
@@ -92,6 +251,7 @@ end
 ---@param right string
 ---@return { path: string, status: string }[]
 local function changed_entries(left, right)
+  M.ignore_roots = { left, right }
   local l, r = scan(left), scan(right)
   local names = {}
   for p in pairs(l) do
@@ -137,9 +297,14 @@ local function changed_entries(left, right)
 
   local list = {}
   for p, s in pairs(status) do
-    list[#list + 1] = { path = p, status = s }
+    local ignored = (l[p] and l[p].ignored) or (r[p] and r[p].ignored) or nil
+    list[#list + 1] = { path = p, status = s, ignored = ignored }
   end
+  -- Ignored files are listed after the normal ones, greyed out in the panel.
   table.sort(list, function(a, b)
+    if a.ignored ~= b.ignored then
+      return not a.ignored
+    end
     return a.path < b.path
   end)
   return list
@@ -204,6 +369,9 @@ function M.open(left_path, right_path)
     return false, err or "DiffBandit: could not open the directory diff"
   end
 
+  if session then
+    session._dirqueue = true
+  end
   if session.tabpage and vim.api.nvim_tabpage_is_valid(session.tabpage) then
     pcall(vim.api.nvim_tabpage_set_var, session.tabpage, "diffbandit_no_outline", true)
   end
