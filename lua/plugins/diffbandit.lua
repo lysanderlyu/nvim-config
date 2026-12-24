@@ -30,6 +30,7 @@ return {
       "DiffBanditNativeStatus",
       "DiffBanditMarked",
       "DiffBanditMarkClear",
+      "DiffBanditIgnore",
     },
     config = function()
       -- <Space> is the leader. DiffBandit binds these keys buffer-locally
@@ -293,17 +294,12 @@ return {
           if not ok or type(dq.ignore_groups) ~= "table" then
             return {}
           end
+          local items = {}
           local names = vim.tbl_keys(dq.ignore_groups)
           table.sort(names)
-          local items = {}
           for _, name in ipairs(names) do
             if name:find(arg, 1, true) == 1 then
-              local on = dq.ignore_state(name)
-              items[#items + 1] = {
-                word = name,
-                abbr = (on and "✓ " or "○ ") .. name,
-                menu = on and "ignored" or "shown",
-              }
+              items[#items + 1] = name
             end
           end
           return items
