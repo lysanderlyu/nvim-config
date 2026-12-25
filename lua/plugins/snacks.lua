@@ -244,8 +244,8 @@ return {
           "icns",
         },
         doc = {
-          max_width = 120,
-          max_height = 40,
+          -- Width/height cap come from the screen on every render (see config below).
+          auto_resize = true,
         },
       } or {
         enabled = false,
@@ -370,6 +370,20 @@ return {
       -- { "]]",         function() Snacks.words.jump(vim.v.count1) end, desc = "Next Reference", mode = { "n", "t" } },
       -- { "[[",         function() Snacks.words.jump(-vim.v.count1) end, desc = "Prev Reference", mode = { "n", "t" } },
     },
+    config = function(_, opts)
+      require("snacks").setup(opts)
+      -- Markdown diagrams (mermaid / puml / math) follow the screen: at most
+      -- 80% of the screen width and 90% of the screen height. state() is
+      -- called on every update, and doc.auto_resize re-runs update() when the
+      -- window layout changes.
+      local placement = require("snacks.image.placement")
+      local state = placement.state
+      placement.state = function(self)
+        self.opts.max_width = math.max(1, math.floor(vim.o.columns * 0.8))
+        self.opts.max_height = math.max(1, math.floor(vim.o.lines * 0.9))
+        return state(self)
+      end
+    end,
     init = function()
       vim.api.nvim_create_autocmd("User", {
         pattern = "VeryLazy",
