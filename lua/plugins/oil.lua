@@ -6,7 +6,7 @@ return {
     lazy = false,
     dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = {
-      columns = { "icon", "permissions" },
+      columns = { "icon", "permissions", "size", "mtime" },
       -- Let nvim-tree take over :edit <dir> / nvim . (its hijack_directories
       -- is on); oil is still reachable with O / :Oil / :e oil://<dir>
       default_file_explorer = false,
