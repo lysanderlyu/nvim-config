@@ -118,6 +118,53 @@ return {
         return dir_of_node(api.tree.get_node_under_cursor())
       end
 
+      -- O: open the node's directory in oil.nvim (a folder itself, or the
+      -- file's parent with the cursor on that file). Oil opens in the editing
+      -- window so the tree pane keeps its width.
+      local function oil_open_node()
+        local api = require("nvim-tree.api")
+        local node = api.tree.get_node_under_cursor()
+        local dir = dir_of_node(node)
+        if not dir then
+          return
+        end
+        local target
+        for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
+          local buf = vim.api.nvim_win_get_buf(win)
+          if
+            vim.api.nvim_win_get_config(win).relative == ""
+            and vim.bo[buf].filetype ~= "NvimTree"
+          then
+            target = win
+            break
+          end
+        end
+        if not target then
+          -- Only the tree is on screen (the dashboard's `e` runs :only), so
+          -- there is no editing window to open oil in: split one off instead of
+          -- editing the tree window itself.
+          vim.cmd("rightbelow vsplit")
+          target = vim.api.nvim_get_current_win()
+        end
+        vim.api.nvim_set_current_win(target)
+        local oil = require("oil")
+        oil.open(dir, nil, function()
+          if node.type == "directory" then
+            return
+          end
+          local name = vim.fn.fnamemodify(node.absolute_path, ":t")
+          local bufnr = vim.api.nvim_get_current_buf()
+          local lines = vim.api.nvim_buf_get_lines(bufnr, 0, -1, false)
+          for lnum = 1, #lines do
+            local entry = oil.get_entry_on_line(bufnr, lnum)
+            if entry and entry.name == name then
+              vim.api.nvim_win_set_cursor(0, { lnum, 0 })
+              return
+            end
+          end
+        end)
+      end
+
       -- Directory at hierarchy depth `level` from the tree/project root, along the
       -- path to the cursor node. level 1 = first folder under the project, 2 = next, …
       -- level 0 (plain ss) → current node.
@@ -654,6 +701,7 @@ return {
           tree_map("go", git_status_node, "Git Status: Dir")
           tree_map("b", diff_marks.toggle_under_cursor, "Toggle Diff A/B mark")
           tree_map("D", diff_marks.diff, "Diff marked A/B paths")
+          tree_map("O", oil_open_node, "Open in oil.nvim")
           tree_map("gd", git_diff_node, "DiffBandit: Git diff (file/dir)")
           tree_map("gS", git_overview_node, "DiffBandit: Git overview (folder)")
           bind_git_node_maps(tree_map)
@@ -686,6 +734,9 @@ return {
       require("nvim-tree").setup {
         disable_netrw = true,
         hijack_netrw = true,
+        -- oil.nvim is the default file explorer: :edit <dir> / nvim . must not
+        -- pop nvim-tree (it stole focus when opening oil from tree with O).
+        hijack_directories = { enable = false },
         open_on_tab = false,
 
         -- Keymaps
@@ -830,6 +881,7 @@ return {
           tree_view.close_in_this_tab()()
         else
           require("nvim-tree").setup({
+            hijack_directories = { enable = false },
             filters = {
               git_ignored = true,
               git_clean   = true,
@@ -889,6 +941,7 @@ return {
         require("nvim-tree").setup {
           disable_netrw = true,
           hijack_netrw = true,
+          hijack_directories = { enable = false },
           open_on_tab = false,
 
           -- Keymaps
@@ -908,6 +961,8 @@ return {
             vim.keymap.set('n', '<BS>', api.node.navigate.parent_close, opts('Close Directory'))
             vim.keymap.set('n', '<CR>', api.node.open.edit, opts('Open'))
             vim.keymap.set('n', '<Tab>', api.node.open.preview, opts('Open Preview'))
+            -- O: same oil.nvim jump as the main setup's on_attach.
+            vim.keymap.set('n', 'O', oil_open_node, opts('Open in oil.nvim'))
             vim.keymap.set('n', '>', api.node.navigate.sibling.next, opts('Next Sibling'))
             vim.keymap.set('n', '<', api.node.navigate.sibling.prev, opts('Previous Sibling'))
             vim.keymap.set('n', '.', api.node.run.cmd, opts('Run Command'))
