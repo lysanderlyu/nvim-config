@@ -450,6 +450,7 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
 | `b` | 把光标下的文件/目录标记为 Diff A（第一次按）或 Diff B（第二次按），左侧符号栏显示 `A` / `B`；再按一次取消，已标满时替换 B。标记两个路径后运行 `:DiffBanditMarked` 对比（目录→文件夹对比，文件→文件对比），`:DiffBanditMarkClear` 清除标记 |
 | `C-g s` / `C-g u` | stage / unstage 光标下的文件或目录（目录则作用于其下所有文件；自动定位最近仓库 / 软链接真实路径） |
 | `C-g x` | checkout 光标下的文件或目录，丢弃未暂存的修改 |
+| `O` | 用 oil.nvim 打开光标下的目录（文件则打开其父目录并把光标停在该文件上）：目录当缓冲区编辑，改名就是改文本、`dd` 删一行、写一行就是新建，`:w` 才真正执行，不保存退出没有变化。oil 里 `-` 上级目录、`<C-p>` 预览、`g.` 显示隐藏文件、`g?` 看键位表、`<C-c>` 关闭回原窗口。也可直接用命令 `:Oil [目录]`（`:Oil --float` 浮动窗），`nvim .` / `:e <目录>` 现在也直接进 oil |
 | `sd` | 在光标下的文件夹中搜索子目录；左 30% / 中 20% 目录树 / 右 45% 文件预览。Ctrl+j/k 选择文件，Ctrl+d/u 滚动文件预览，Ctrl+Enter 打开文件，Ctrl+y 复制 realpath，Ctrl+Shift+y 复制相对路径，Ctrl+c 复制文件到系统剪切板，Ctrl+p 粘贴到 nvim-tree，Ctrl+o 用系统应用打开，Ctrl+h/l 折叠/展开目录；Enter 跳转并展开（不切换工作目录） |
 | `[0-9]sd` | 同 `sd`，但按项目根到光标路径的目录层级：`0sd` = 当前节点目录，`1sd` = 根下第 1 层目录 |
 | `ff` | 在光标下的文件夹中搜索文件（文件则取其父目录），与 `<leader>ff` 同一窗口；Ctrl+y/Ctrl+Shift+y/Ctrl+c/Ctrl+p/Ctrl+o 同上 |
