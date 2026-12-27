@@ -734,9 +734,8 @@ return {
       require("nvim-tree").setup {
         disable_netrw = true,
         hijack_netrw = true,
-        -- oil.nvim is the default file explorer: :edit <dir> / nvim . must not
-        -- pop nvim-tree (it stole focus when opening oil from tree with O).
-        hijack_directories = { enable = false },
+        -- Default: editing a directory (:e <dir> / nvim .) opens nvim-tree.
+        hijack_directories = { enable = true },
         open_on_tab = false,
 
         -- Keymaps
@@ -881,7 +880,7 @@ return {
           tree_view.close_in_this_tab()()
         else
           require("nvim-tree").setup({
-            hijack_directories = { enable = false },
+            hijack_directories = { enable = true },
             filters = {
               git_ignored = true,
               git_clean   = true,
@@ -941,7 +940,7 @@ return {
         require("nvim-tree").setup {
           disable_netrw = true,
           hijack_netrw = true,
-          hijack_directories = { enable = false },
+          hijack_directories = { enable = true },
           open_on_tab = false,
 
           -- Keymaps

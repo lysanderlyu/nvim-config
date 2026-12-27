@@ -7,8 +7,9 @@ return {
     dependencies = { "nvim-tree/nvim-web-devicons" },
     opts = {
       columns = { "icon", "permissions" },
-      -- :e <dir> / nvim . open oil (netrw is already disabled by nvim-tree)
-      default_file_explorer = true,
+      -- Let nvim-tree take over :edit <dir> / nvim . (its hijack_directories
+      -- is on); oil is still reachable with O / :Oil / :e oil://<dir>
+      default_file_explorer = false,
     },
   },
 }
