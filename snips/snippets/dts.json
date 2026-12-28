@@ -71,5 +71,99 @@
             "};"
         ],
         "description": "Device tree node"
+    },
+    "labeled node": {
+        "prefix": ["labelnode", "lnode"],
+        "body": [
+            "${1:label}: ${2:node-name}@${3:0} {",
+            "\tcompatible = \"${4:vendor,device}\";",
+            "\treg = <${5:0x0} ${6:0x0}>;",
+            "\tstatus = \"${7:okay}\";",
+            "\t${0}",
+            "};"
+        ],
+        "description": "Device tree node with label (referencable as &label)"
+    },
+    "i2c device": {
+        "prefix": ["i2cdev", "i2cnode"],
+        "body": [
+            "&i2c${1:0} {",
+            "\tstatus = \"okay\";",
+            "",
+            "\t${2:dev}@${3:0x00} {",
+            "\t\tcompatible = \"${4:vendor,device}\";",
+            "\t\treg = <${5:0x00}>;",
+            "\t\tinterrupts = <${6:GIC_SPI} ${7:0} ${8:IRQ_TYPE_LEVEL_HIGH}>;",
+            "\t\tstatus = \"okay\";",
+            "\t};",
+            "};"
+        ],
+        "description": "I2C bus enable + client device node"
+    },
+    "pinctrl group": {
+        "prefix": ["pinctrlgrp", "pinctrl"],
+        "body": [
+            "&pinctrl {",
+            "\t${1:dev}_${2:grp}: ${1:dev}-${2:grp} {",
+            "\t\trockchip,pins =",
+            "\t\t\t<${3:0} ${4:RK_PA0} ${5:1} &pcfg_pull_up>;",
+            "\t};",
+            "};"
+        ],
+        "description": "Rockchip pinctrl pin group"
+    },
+    "pinctrl property": {
+        "prefix": ["pinctrlprop"],
+        "body": [
+            "pinctrl-names = \"default\";",
+            "pinctrl-0 = <&${1:dev_grp}>;"
+        ],
+        "description": "pinctrl-names + pinctrl-0 property pair"
+    },
+    "interrupts": {
+        "prefix": ["interrupts", "irq"],
+        "body": "interrupts = <${1:GIC_SPI} ${2:0} ${3:IRQ_TYPE_LEVEL_HIGH}>;",
+        "description": "Interrupt specifier (GIC_SPI / level high)"
+    },
+    "clocks": {
+        "prefix": ["clocks", "clk"],
+        "body": [
+            "clocks = <&${1:clk_provider} ${2:CLK_ID}>;",
+            "clock-names = \"${3:name}\";"
+        ],
+        "description": "clocks + clock-names property pair"
+    },
+    "resets": {
+        "prefix": ["resets", "rst"],
+        "body": [
+            "resets = <&${1:reset_provider} ${2:ID}>;",
+            "reset-names = \"${3:name}\";"
+        ],
+        "description": "resets + reset-names property pair"
+    },
+    "gpios": {
+        "prefix": ["gpios", "gpio"],
+        "body": "gpios = <&${1:gpio0} ${2:RK_PA0} ${3:GPIO_ACTIVE_LOW}>;",
+        "description": "GPIO specifier (Rockchip gpio bank / pin / flags)"
+    },
+    "status": {
+        "prefix": ["status", "st"],
+        "body": "status = \"${1|okay,disabled|}\";",
+        "description": "status property (okay / disabled choice)"
+    },
+    "regulator-fixed": {
+        "prefix": ["regulatorfixed", "regfixed"],
+        "body": [
+            "${1:label}: regulator-${2:name} {",
+            "\tcompatible = \"regulator-fixed\";",
+            "\tregulator-name = \"${2:name}\";",
+            "\tregulator-min-microvolt = <${3:3300000}>;",
+            "\tregulator-max-microvolt = <${3:3300000}>;",
+            "\tregulator-boot-on;",
+            "\tregulator-always-on;",
+            "\tvin-supply = <&${4:vcc_5v0}>;",
+            "};"
+        ],
+        "description": "Fixed regulator node"
     }
 }

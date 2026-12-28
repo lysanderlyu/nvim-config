@@ -577,6 +577,15 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
     - `omit` → `/omit-if-no-ref/ node-name;`
     - `dtso` → overlay 头（`/dts-v1/;` + `/plugin/;` + `&label { }`）
     - `node` → 带 `compatible` / `reg` / `status` 的节点
+    - `labelnode` / `lnode` → 带 label 的节点（`label: node@addr { ... }`）
+    - `i2cdev` / `i2cnode` → `&i2cN { dev@addr { compatible / reg / interrupts / status } }`
+    - `pinctrlgrp` / `pinctrl` → RK 风格 `xxx_grp: xxx-grp { rockchip,pins = <...>; }`
+    - `pinctrlprop` → `pinctrl-names` + `pinctrl-0` 属性对
+    - `interrupts` / `irq`、`clocks` / `clk`、`resets` / `rst`、`gpios` / `gpio`
+    - `status` / `st` → `status = "okay"` / `"disabled"`（choice 节点，按 `<C-l>` 切换）
+    - `regulatorfixed` / `regfixed` → `regulator-fixed` 节点
+    - 其它：`dts-v1`、`dtsinclude`、`incbin`、`bits`、`memreserve`、`fragment` / `overlay`
+    - 片段快捷键：Insert 模式 `<C-l>` 展开/跳到下一占位符；如果当前是 choice 节点（如 `status` 的 okay/disabled），`<C-l>` 改为切换选项；`<C-j>` / `<C-k>` 前后跳位，`<C-e>` 退出片段
 - `all.lua`：通用片段  
 - `c.lua`：C 语言片段  
     当你打开的是C语言文件，并输入`fn1` 或者 `fn2` 然后回车，就会自动插入预定好的片段：
