@@ -321,7 +321,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 > `:DiffBanditFolderDiff {left} {right}` 只能对比本地路径。需要对比远程主机目录时，先用 `sshfs user@host:/path ~/mnt/remote` 挂载远程目录，或先 `rsync -a --delete user@host:/path/ /tmp/remote-snapshot/` 同步一份快照，再对本地副本做文件夹对比。
 
-普通目录对比（`:DiffBanditFolderDiff {left} {right}`，或在 nvim-tree 中用 `b` 标记 A/B 两个目录后 `:DiffBanditMarked`）是 commit panel 那种布局：左侧列出有差异的文件（`M` 内容不同，`A` 只在右目录，`D` 只在左目录），右侧显示选中文件的 diff，在左侧列表里 `j` / `k` 移动即可预览（50ms 防抖，不用按回车）：
+普通目录对比（`:DiffBanditFolderDiff {left} {right}`，或在 nvim-tree 中用 `b` 标记 A/B 两个目录后 `:DiffBanditMarked`）是 commit panel 那种布局：左侧列出有差异的文件（`M` 内容不同，`A` 只在右目录，`D` 只在左目录，`R` 改名：内容相似度 ≥50% 时把左侧的删除文件和右侧的新增文件配对成 `旧名 → 新名`，规则类似 `git -M`，文本按行字节相似度计算，单文件上限 5MB），右侧显示选中文件的 diff，在左侧列表里 `j` / `k` 移动即可预览（50ms 防抖，不用按回车）：
 
 | 快捷键 | 功能 |
 |--------|------|
@@ -335,7 +335,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 | `R` | 重新扫描两个目录并刷新列表 |
 | `q` | 关闭 |
 
-两侧都存在的文件可直接编辑，`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）复制 hunk，`:w` 写盘；只在一侧存在的文件缺失的一侧为空。原来的左树 / 右树双栏文件夹对比仍可用 `:lua require("diffbandit").folder_diff("左目录", "右目录")` 打开；Git 文件夹视图（nvim-tree 的 `gd`）不受影响。
+两侧都存在的文件可直接编辑，`<leader>dg` / `<leader>dp`（以及 `>>` / `<<`）复制 hunk，`:w` 写盘；只在一侧存在的文件缺失的一侧为空；改名行左侧显示旧文件、右侧显示新文件。原来的左树 / 右树双栏文件夹对比仍可用 `:lua require("diffbandit").folder_diff("左目录", "右目录")` 打开（同样按内容相似度把改名文件配成一行，gutter 显示 `R`）；Git 文件夹视图（nvim-tree 的 `gd`）不受影响，也支持同样的改名配对。
 
 DiffBandit 的所有视图里关闭了 snacks 的平滑滚动（跳转直接落位，不再逐行动画），并且窗格切回时不会重复做 LSP 初始化，`]c` / `[c` 在左侧列表和 diff 窗格里都即时生效；其他窗口的平滑滚动不受影响。
 

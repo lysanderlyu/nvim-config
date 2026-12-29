@@ -245,6 +245,128 @@ local function digest_paths(paths)
   return digests
 end
 
+local RENAME_THRESHOLD = 0.5
+local RENAME_MAX_FILE_SIZE = 5 * 1024 * 1024
+
+local function read_line_histogram(path)
+  local stat = uv.fs_stat(path)
+  if not stat or stat.type ~= "file" or (stat.size or 0) > RENAME_MAX_FILE_SIZE then
+    return nil
+  end
+  local file = io.open(path, "rb")
+  if not file then
+    return nil
+  end
+  local data = file:read("*a")
+  file:close()
+  if not data or data == "" or data:find("%z", 1, true) then
+    return nil
+  end
+  local hist = {}
+  local total = 0
+  local start = 1
+  while start <= #data do
+    local stop = data:find("\n", start, true)
+    local line
+    if stop then
+      line = data:sub(start, stop - 1)
+      start = stop + 1
+    else
+      line = data:sub(start)
+      start = #data + 1
+    end
+    local weight = #line + 1
+    hist[line] = (hist[line] or 0) + weight
+    total = total + weight
+  end
+  return hist, total
+end
+
+local function cached_histogram(path, cache)
+  local cached = cache[path]
+  if cached ~= nil then
+    return cached or nil
+  end
+  local hist, total = read_line_histogram(path)
+  if not hist then
+    cache[path] = false
+    return nil
+  end
+  local entry = { hist = hist, total = total }
+  cache[path] = entry
+  return entry
+end
+
+-- Line-weight similarity (common line bytes / larger file's total bytes),
+-- close to git's diffcore-delta rename similarity.
+local function rename_similarity(left_path, left_size, right_path, right_size, cache)
+  local max_size = math.max(left_size or 0, right_size or 0)
+  local min_size = math.min(left_size or 0, right_size or 0)
+  if max_size == 0 or (min_size / max_size) < RENAME_THRESHOLD then
+    return 0
+  end
+  local left = cached_histogram(left_path, cache)
+  local right = cached_histogram(right_path, cache)
+  if not left or not right then
+    return 0
+  end
+  local common = 0
+  for line, weight in pairs(left.hist) do
+    local other = right.hist[line]
+    if other then
+      common = common + math.min(weight, other)
+    end
+  end
+  return common / math.max(left.total, right.total)
+end
+
+-- Pair deleted files with added files whose contents are similar enough.
+-- Returns { old = rel, new = rel } pairs, one-to-one, best score first.
+local function detect_renames(status, l, r)
+  local deleted, added = {}, {}
+  for p, s in pairs(status) do
+    if s == "D" and l[p] and not l[p].link then
+      deleted[#deleted + 1] = p
+    elseif s == "A" and r[p] and not r[p].link then
+      added[#added + 1] = p
+    end
+  end
+  if #deleted == 0 or #added == 0 then
+    return {}
+  end
+  local cache = {}
+  local candidates = {}
+  for _, old_rel in ipairs(deleted) do
+    local le = l[old_rel]
+    for _, new_rel in ipairs(added) do
+      local re = r[new_rel]
+      local score = rename_similarity(le.path, le.size, re.path, re.size, cache)
+      if score >= RENAME_THRESHOLD then
+        candidates[#candidates + 1] = { old = old_rel, new = new_rel, score = score }
+      end
+    end
+  end
+  table.sort(candidates, function(a, b)
+    if a.score == b.score then
+      if a.old == b.old then
+        return a.new < b.new
+      end
+      return a.old < b.old
+    end
+    return a.score > b.score
+  end)
+  local used_old, used_new = {}, {}
+  local out = {}
+  for _, cand in ipairs(candidates) do
+    if not used_old[cand.old] and not used_new[cand.new] then
+      used_old[cand.old] = true
+      used_new[cand.new] = true
+      out[#out + 1] = cand
+    end
+  end
+  return out
+end
+
 ---Changed files from left to right, as open_queue entries. "D" is only in
 ---left, "A" only in right, "M" differs: size, symlink target or content digest.
 ---@param left string
@@ -295,10 +417,18 @@ local function changed_entries(left, right)
     end
   end
 
+  local renamed_from = {}
+  for _, pair in ipairs(detect_renames(status, l, r)) do
+    status[pair.old] = nil
+    status[pair.new] = "R"
+    renamed_from[pair.new] = pair.old
+  end
+
   local list = {}
   for p, s in pairs(status) do
-    local ignored = (l[p] and l[p].ignored) or (r[p] and r[p].ignored) or nil
-    list[#list + 1] = { path = p, status = s, ignored = ignored }
+    local ignored = (l[p] and l[p].ignored) or (r[p] and r[p].ignored)
+      or (renamed_from[p] and l[renamed_from[p]] and l[renamed_from[p]].ignored) or nil
+    list[#list + 1] = { path = p, status = s, old_path = renamed_from[p], ignored = ignored }
   end
   -- Ignored files are listed after the normal ones, greyed out in the panel.
   table.sort(list, function(a, b)
@@ -337,7 +467,7 @@ function M.open(left_path, right_path)
     if not uv.fs_lstat(abs) then
       return nil
     end
-    return { path = abs, editable = editable }
+    return { path = abs, label = rel, editable = editable }
   end
 
   local session, err = diffbandit.open_queue({
@@ -349,11 +479,13 @@ function M.open(left_path, right_path)
     root = right,
     files = entries,
     load = function(entry)
+      -- Renamed entries show the old path on the left, the new one on the right.
+      local left_rel = entry.old_path or entry.path
       -- Both existing sides stay editable, like the old folder detail pairs.
-      local both = uv.fs_lstat(left .. "/" .. entry.path) ~= nil
+      local both = uv.fs_lstat(left .. "/" .. left_rel) ~= nil
         and uv.fs_lstat(right .. "/" .. entry.path) ~= nil
       return {
-        left = side(left, entry.path, both),
+        left = side(left, left_rel, both),
         right = side(right, entry.path, true),
       }
     end,

@@ -1,0 +1,310 @@
+diff --git a/lua/diffbandit/config.lua b/lua/diffbandit/config.lua
+index 8ee4fa5..6cb87a2 100644
+--- a/lua/diffbandit/config.lua
++++ b/lua/diffbandit/config.lua
+@@ -254,6 +254,8 @@ local defaults = {
+   },
+   folder = {
+     gutter_width = 7,
++    find_renames = true,
++    rename_threshold = 0.5,
+     columns = {
+       size = true,
+       modified = true,
+diff --git a/lua/diffbandit/folder/init.lua b/lua/diffbandit/folder/init.lua
+index 94104c0..900e4d5 100644
+--- a/lua/diffbandit/folder/init.lua
++++ b/lua/diffbandit/folder/init.lua
+@@ -22,6 +22,7 @@ local status_marker = {
+   type_mismatch = "!",
+   left_only = "←",
+   right_only = "→",
++  renamed = "R",
+   error = "!",
+ }
+ 
+@@ -181,7 +182,7 @@ local function row_status_hl(status)
+     return "DiffBanditDelete"
+   elseif status == "right_only" then
+     return "DiffBanditAdd"
+-  elseif status == "different" or status == "type_mismatch" or status == "pending" then
++  elseif status == "different" or status == "type_mismatch" or status == "pending" or status == "renamed" then
+     return "DiffBanditChangeLeft"
+   end
+   return nil
+@@ -197,7 +198,7 @@ local function row_side_hl(row, side)
+     return side == "right" and "DiffBanditAdd" or "DiffBanditPlaceholder"
+   elseif row.status == "error" then
+     return "DiffBanditDelete"
+-  elseif row.status == "different" or row.status == "type_mismatch" or row.status == "pending" then
++  elseif row.status == "different" or row.status == "type_mismatch" or row.status == "pending" or row.status == "renamed" then
+     return "DiffBanditChangeLeft"
+   end
+   return nil
+@@ -363,15 +364,16 @@ local function format_side(row, side, width, columns, by_rel)
+   else
+     label_prefix = prefix ~= "" and prefix or "  "
+   end
++  local name = (side == "left" and row.left_name) or (side == "right" and row.right_name) or row.name
+   local name_start = #label_prefix
+-  local name_text = label_prefix .. row.name
++  local name_text = label_prefix .. name
+   local details = detail_text(row, meta, columns or {})
+   local text, detail_start = fit_name_and_detail(name_text, details, width)
+   return {
+     text = text,
+     guide_end = #prefix,
+     name_start = name_start,
+-    name_end = math.min(#text, name_start + #row.name),
++    name_end = math.min(#text, name_start + #name),
+     detail_start = detail_start,
+   }
+ end
+@@ -530,7 +532,7 @@ function Folder:refresh()
+   end
+   self.left_entries = folder_model.scan_tree(self.left_root, filters)
+   self.right_entries = folder_model.scan_tree(self.right_root, filters)
+-  self.rows, self.rows_by_rel = folder_model.build_rows(self.left_entries, self.right_entries)
++  self.rows, self.rows_by_rel = folder_model.build_rows(self.left_entries, self.right_entries, folder_config(self))
+   for _, row in ipairs(self.rows or {}) do
+     if row.kind == "directory" and self.expanded[row.rel] == nil then
+       self.expanded[row.rel] = true
+diff --git a/lua/diffbandit/folder/model.lua b/lua/diffbandit/folder/model.lua
+index db50e06..3556ecc 100644
+--- a/lua/diffbandit/folder/model.lua
++++ b/lua/diffbandit/folder/model.lua
+@@ -50,6 +50,7 @@ function M.is_difference_status(status)
+     or status == "type_mismatch"
+     or status == "left_only"
+     or status == "right_only"
++    or status == "renamed"
+     or status == "error"
+ end
+ 
+@@ -218,7 +219,137 @@ local function sort_rows(rows)
+   end)
+ end
+ 
+-local function build_rows(left_entries, right_entries)
++local RENAME_MAX_FILE_SIZE = 5 * 1024 * 1024
++
++local function read_line_histogram(path)
++  local stat = uv.fs_stat(path)
++  if not stat or stat.type ~= "file" then
++    return nil
++  end
++  if (stat.size or 0) > RENAME_MAX_FILE_SIZE then
++    return nil
++  end
++  local file = io.open(path, "rb")
++  if not file then
++    return nil
++  end
++  local data = file:read("*a")
++  file:close()
++  if not data or data == "" or data:find("%z", 1, true) then
++    return nil
++  end
++  local hist = {}
++  local total = 0
++  local start = 1
++  while start <= #data do
++    local stop = data:find("\n", start, true)
++    local line
++    if stop then
++      line = data:sub(start, stop - 1)
++      start = stop + 1
++    else
++      line = data:sub(start)
++      start = #data + 1
++    end
++    local weight = #line + 1
++    hist[line] = (hist[line] or 0) + weight
++    total = total + weight
++  end
++  return hist, total
++end
++
++local function histogram_cached(path, cache)
++  local cached = cache[path]
++  if cached ~= nil then
++    if cached == false then
++      return nil
++    end
++    return cached
++  end
++  local hist, total = read_line_histogram(path)
++  if not hist then
++    cache[path] = false
++    return nil
++  end
++  local entry = { hist = hist, total = total }
++  cache[path] = entry
++  return entry
++end
++
++-- Line-weight similarity in the spirit of git's diffcore-delta: common line
++-- bytes divided by the larger file's total bytes.
++local function rename_similarity(left_entry, right_entry, threshold, cache)
++  local lsize = (left_entry.stat and left_entry.stat.size) or 0
++  local rsize = (right_entry.stat and right_entry.stat.size) or 0
++  local max_size = math.max(lsize, rsize)
++  local min_size = math.min(lsize, rsize)
++  if max_size == 0 or (min_size / max_size) < threshold then
++    return 0
++  end
++  local left = histogram_cached(left_entry.path, cache)
++  local right = histogram_cached(right_entry.path, cache)
++  if not left or not right then
++    return 0
++  end
++  local common = 0
++  for line, weight in pairs(left.hist) do
++    local other_weight = right.hist[line]
++    if other_weight then
++      common = common + math.min(weight, other_weight)
++    end
++  end
++  return common / math.max(left.total, right.total)
++end
++
++-- Pair left-only with right-only files whose contents are similar enough.
++-- Returns pairs sorted best-first, one-to-one.
++local function detect_renames(rows, threshold)
++  local lefts, rights = {}, {}
++  for _, row in ipairs(rows or {}) do
++    if row.kind == "file" then
++      if row.status == "left_only" and row.left then
++        lefts[#lefts + 1] = row
++      elseif row.status == "right_only" and row.right then
++        rights[#rights + 1] = row
++      end
++    end
++  end
++  if #lefts == 0 or #rights == 0 then
++    return {}
++  end
++  local cache = {}
++  local candidates = {}
++  for _, lrow in ipairs(lefts) do
++    for _, rrow in ipairs(rights) do
++      local score = rename_similarity(lrow.left, rrow.right, threshold, cache)
++      if score >= threshold then
++        candidates[#candidates + 1] = { left = lrow, right = rrow, score = score }
++      end
++    end
++  end
++  table.sort(candidates, function(a, b)
++    if a.score == b.score then
++      if a.left.rel == b.left.rel then
++        return a.right.rel < b.right.rel
++      end
++      return a.left.rel < b.left.rel
++    end
++    return a.score > b.score
++  end)
++  local used_left, used_right = {}, {}
++  local pairs_out = {}
++  for _, candidate in ipairs(candidates) do
++    if not used_left[candidate.left.rel] and not used_right[candidate.right.rel] then
++      used_left[candidate.left.rel] = true
++      used_right[candidate.right.rel] = true
++      pairs_out[#pairs_out + 1] = candidate
++    end
++  end
++  return pairs_out
++end
++
++local function build_rows(left_entries, right_entries, opts)
++  opts = opts or {}
+   local seen = {}
+   for rel in pairs(left_entries or {}) do
+     seen[rel] = true
+@@ -250,6 +381,51 @@ local function build_rows(left_entries, right_entries)
+     rows[#rows + 1] = row
+     by_rel[rel] = row
+   end
++
++  if opts.find_renames ~= false then
++    local threshold = tonumber(opts.rename_threshold) or 0.5
++    local renamed = detect_renames(rows, threshold)
++    if #renamed > 0 then
++      local replace = {}
++      for _, pair in ipairs(renamed) do
++        local lrow, rrow = pair.left, pair.right
++        by_rel[lrow.rel] = nil
++        by_rel[rrow.rel] = nil
++        replace[lrow] = true
++        replace[rrow] = true
++        local rel = rrow.rel
++        local merged = {
++          rel = rel,
++          left_rel = lrow.rel,
++          right_rel = rrow.rel,
++          name = basename(rel),
++          left_name = basename(lrow.rel),
++          right_name = basename(rrow.rel),
++          depth = path_depth(rel),
++          parent = parent_rel(rel),
++          left = lrow.left,
++          right = rrow.right,
++          kind = "file",
++          direct_status = "renamed",
++          status = "renamed",
++          rename_score = pair.score,
++          diff_count = 0,
++          pending_count = 0,
++          child_count = 0,
++        }
++        rows[#rows + 1] = merged
++        by_rel[rel] = merged
++      end
++      local kept = {}
++      for _, row in ipairs(rows) do
++        if not replace[row] then
++          kept[#kept + 1] = row
++        end
++      end
++      rows = kept
++    end
++  end
++
+   sort_rows(rows)
+   local children_by_parent = {}
+   for _, row in ipairs(rows) do
+diff --git a/lua/diffbandit/init.lua b/lua/diffbandit/init.lua
+index 7559da1..bd27f06 100644
+--- a/lua/diffbandit/init.lua
++++ b/lua/diffbandit/init.lua
+@@ -1329,7 +1329,7 @@ local function start_folder_file_diff(folder_session, row, context)
+   local left_source
+   local right_source
+   if row.left then
+-    left_source = source_mod.from_file(row.left.path, row.rel, config)
++    left_source = source_mod.from_file(row.left.path, row.left.rel or row.rel, config)
+   else
+     left_source = source_mod.from_text("", row.rel, row.rel .. " (missing left)", {
+       empty_reason = "missing from left folder",
+@@ -1358,7 +1358,7 @@ local function start_folder_file_diff(folder_session, row, context)
+       end
+     end
+   elseif row.right then
+-    right_source = source_mod.from_file(row.right.path, row.rel, config)
++    right_source = source_mod.from_file(row.right.path, row.right.rel or row.rel, config)
+   else
+     right_source = source_mod.from_text("", row.rel, row.rel .. " (missing right)", {
+       empty_reason = "missing from right folder",
+diff --git a/lua/diffbandit/panel/init.lua b/lua/diffbandit/panel/init.lua
+index de6129b..e1ec830 100644
+--- a/lua/diffbandit/panel/init.lua
++++ b/lua/diffbandit/panel/init.lua
+@@ -108,6 +108,9 @@ local function row_for_entry(session, entry, index, width, opts)
+   local indent = opts.indent or ""
+   local state = (session.panel and session.panel.stage_states or {})[index] or "unstaged"
+   local name = filename(entry.path)
++  if entry_kind(entry) == "renamed" and entry.old_path and entry.old_path ~= "" then
++    name = filename(entry.old_path) .. " → " .. name
++  end
+   local parent = dirname(entry.path)
+   local prefix
+   if entry_kind(entry) == "unmerged" then

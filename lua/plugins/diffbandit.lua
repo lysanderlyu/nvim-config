@@ -2,6 +2,24 @@ return {
   {
     "CoreyKaylor/diffbandit.nvim",
     tag = "v0.5.0", -- pin to latest release; bump manually after reading changelog
+    -- Local patch: folder compare / folder-diff list pairs renamed files by
+    -- content similarity (R old → new). Re-applied after (re)install/update;
+    -- re-check against upstream when bumping the tag.
+    build = function(plugin)
+      local patch = vim.fn.stdpath("config") .. "/patches/diffbandit-folder-renames.patch"
+      if vim.fn.filereadable(patch) == 0 then
+        return
+      end
+      local dir = plugin.dir
+      local check = vim.system({ "git", "-C", dir, "apply", "--reverse", "--check", patch }, { text = true }):wait()
+      if check.code == 0 then
+        return
+      end
+      local apply = vim.system({ "git", "-C", dir, "apply", patch }, { text = true }):wait()
+      if apply.code ~= 0 then
+        vim.notify("diffbandit rename patch failed: " .. vim.trim(apply.stderr or ""), vim.log.levels.ERROR)
+      end
+    end,
     module = "diffbandit", -- let require("diffbandit") lazily load it
     cmd = {
       "DiffBandit",
