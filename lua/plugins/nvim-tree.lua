@@ -40,7 +40,7 @@ return {
         end
         local cmd_args = vim.list_extend({ "--" }, scope.pathspec)
 
-        Snacks.picker.git_log({
+        require("utils.gitlog_picker").open({
           cwd = scope.root,
           cmd_args = cmd_args,
           -- Preview scopes to this file/dir (not the whole commit), like <leader>gD

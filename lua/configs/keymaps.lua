@@ -437,7 +437,7 @@ vim.keymap.set("n", "<leader>gD", function()
   -------------------------------------------------------
   -- git_log + pathspec, not git_log_file: the latter passes the buffer
   -- name (the symlink) to `git log --`, which misses the real file.
-  Snacks.picker.git_log({
+  require("utils.gitlog_picker").open({
     cwd = info.root,
     cmd_args = vim.list_extend({ "--" }, pathspec),
     pathspec = pathspec,

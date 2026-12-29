@@ -321,7 +321,7 @@ return {
             vim.cmd("tabedit " .. vim.fn.fnameescape(vim.fn.FugitiveFind(hash, gitdir)))
           end)
         end
-        Snacks.picker.git_log(opts)
+        require("utils.gitlog_picker").open(opts)
       end, desc = "Git Log → Show Diff" },
       -- Grep
       { "<leader>sb", function()
