@@ -5,19 +5,7 @@ return {
     config = function()
       local nvim_tree_api = require("nvim-tree.api")
       local diff_marks = require("utils.diffbandit_marks")
-      -- Default decorators plus the DiffBandit A/B signs. Ours goes last so
-      -- its sign wins over other signcolumn decorators (e.g. Bookmark).
-      local renderer_decorators = {
-        "Git",
-        "Open",
-        "Hidden",
-        "Modified",
-        "Bookmark",
-        "Diagnostics",
-        "Copied",
-        "Cut",
-        require("utils.diffbandit_marks_decorator"),
-      }
+      local tree_config = require("utils.nvim_tree_config")
       -- Resolve a tree node to a git scope: repo root, its repo-relative path,
       -- dir/file kind, and the history pathspec (files use their historical
       -- names so renames are included without --follow).
@@ -731,139 +719,80 @@ return {
         end,
       })
 
-      require("nvim-tree").setup {
-        disable_netrw = true,
-        hijack_netrw = true,
-        -- Default: editing a directory (:e <dir> / nvim .) opens nvim-tree.
-        hijack_directories = { enable = true },
-        open_on_tab = false,
+      -- Default on_attach shared by the normal tree setup and <leader>e.
+      local function tree_on_attach(bufnr)
+        local api = nvim_tree_api
+        local function opts(desc)
+          return { desc = 'nvim-tree: ' .. desc, buffer = bufnr, noremap = true, silent = true, nowait = true }
+        end
 
-        -- Keymaps
-        on_attach = function(bufnr)
-          local api = nvim_tree_api
-          local function opts(desc)
-            return { desc = 'nvim-tree: ' .. desc, buffer = bufnr, noremap = true, silent = true, nowait = true }
-          end
+        vim.keymap.set('n', '<C-e>', '<C-e>', opts('Scroll down'))
+        vim.keymap.set('n', '<C-]>', api.tree.change_root_to_node, opts('CD'))
+        vim.keymap.set('n', '<C-k>', api.node.show_info_popup, opts('Info'))
+        vim.keymap.set('n', '<C-r>', api.fs.rename_sub, opts('Rename: Omit Filename'))
+        vim.keymap.set('n', '<C-t>', api.node.open.tab, opts('Open: New Tab'))
+        vim.keymap.set('n', '<C-v>', api.node.open.vertical, opts('Open: Vertical Split'))
+        vim.keymap.set('n', '<C-x>', api.node.open.horizontal, opts('Open: Horizontal Split'))
+        vim.keymap.set('n', '<BS>', api.node.navigate.parent_close, opts('Close Directory'))
+        vim.keymap.set('n', '<CR>', api.node.open.edit, opts('Open'))
+        vim.keymap.set('n', '<Tab>', api.node.open.preview, opts('Open Preview'))
+        vim.keymap.set('n', 'O', oil_open_node, opts('Open in oil.nvim'))
+        vim.keymap.set('n', '>', api.node.navigate.sibling.next, opts('Next Sibling'))
+        vim.keymap.set('n', '<', api.node.navigate.sibling.prev, opts('Previous Sibling'))
+        vim.keymap.set('n', '.', api.node.run.cmd, opts('Run Command'))
+        -- no nowait: must wait so -[1-9]ss / -[1-9]ff / … can complete
+        vim.keymap.set('n', '-', api.tree.change_root_to_parent, {
+          desc = 'nvim-tree: Up', buffer = bufnr, noremap = true, silent = true, nowait = false,
+        })
+        vim.keymap.set('n', 'E', api.tree.expand_all, opts('Expand All'))
+        vim.keymap.set('n', 'c', api.fs.copy.node, opts('Copy'))
+        -- vim.keymap.set('n', 'C', api.tree.collapse_all, opts('Collapse All'))
+        vim.keymap.set('n', 'a', api.fs.create, opts('Create'))
+        vim.keymap.set('n', 'd', api.fs.remove, opts('Delete'))
+        vim.keymap.set('n', 'x', api.fs.cut, opts('Cut'))
+        vim.keymap.set('n', 'p', function()
+          require("utils.clipboard").paste_fs_or_nvim_tree()
+        end, opts('Paste'))
+        vim.keymap.set('n', '<C-p>', function()
+          require("utils.clipboard").paste_fs_to_nvim_tree()
+        end, opts('Paste FS clipboard'))
+        vim.keymap.set('n', 'D', diff_marks.diff, opts('Diff marked A/B paths'))
+        vim.keymap.set('n', 'X', api.fs.trash, opts('Trash'))
+        vim.keymap.set('n', 'r', api.fs.rename, opts('Rename'))
+        vim.keymap.set('n', 'R', api.tree.reload, opts('Refresh'))
+        vim.keymap.set('n', 'y', api.fs.copy.filename, opts('Copy Name'))
+        vim.keymap.set('n', 'Y', api.fs.copy.relative_path, opts('Copy Relative Path'))
+        vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
+        vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
+        vim.keymap.set('n', 'gL', git_log_node_diffbandit, opts('DiffBandit Git Log: File/Dir'))
+        vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
+        vim.keymap.set('n', 'b', diff_marks.toggle_under_cursor, opts('Toggle Diff A/B mark'))
+        bind_git_node_maps(function(lhs, rhs, desc)
+          vim.keymap.set('n', lhs, rhs, opts(desc))
+        end)
+        vim.keymap.set('n', 'sd', find_dir_node, opts('Find Directory ([count]sd = hierarchy level)'))
+        vim.keymap.set('n', 'sD', find_dir_node_from_yank, opts('Find Directory (yank) ([count]sD)'))
+        vim.keymap.set('n', 'ss', search_unnamed_node, opts('Search yank ([count]ss = hierarchy level)'))
+        vim.keymap.set('n', 'sS', search_clipboard_node, opts('Search clipboard ([count]sS)'))
+        vim.keymap.set('n', 'sg', search_grep_node, opts('Search ([count]sg)'))
+        vim.keymap.set('n', 'ff', find_files_node, opts('Find Files ([count]ff = hierarchy level)'))
+        vim.keymap.set('n', 'fF', find_files_node_from_yank, opts('Find Files (yank) ([count]fF)'))
+        bind_hierarchy_zero_maps(function(lhs, rhs, desc)
+          vim.keymap.set('n', lhs, rhs, opts(desc))
+        end)
+        bind_hierarchy_up_maps(function(lhs, rhs, desc)
+          vim.keymap.set('n', lhs, rhs, opts(desc))
+        end)
+        -- Copy the file using cb copy
+        vim.keymap.set(
+          "n",
+          "C",
+          require("utils.clipboard").copy_fs_object_from_nvim_tree,
+          { noremap = true, silent = true, desc = "Copy filesystem object" }
+        )
+      end
 
-          vim.keymap.set('n', '<C-e>', '<C-e>', opts('Scroll down'))
-          vim.keymap.set('n', '<C-]>', api.tree.change_root_to_node, opts('CD'))
-          vim.keymap.set('n', '<C-k>', api.node.show_info_popup, opts('Info'))
-          vim.keymap.set('n', '<C-r>', api.fs.rename_sub, opts('Rename: Omit Filename'))
-          vim.keymap.set('n', '<C-t>', api.node.open.tab, opts('Open: New Tab'))
-          vim.keymap.set('n', '<C-v>', api.node.open.vertical, opts('Open: Vertical Split'))
-          vim.keymap.set('n', '<C-x>', api.node.open.horizontal, opts('Open: Horizontal Split'))
-          vim.keymap.set('n', '<BS>', api.node.navigate.parent_close, opts('Close Directory'))
-          vim.keymap.set('n', '<CR>', api.node.open.edit, opts('Open'))
-          vim.keymap.set('n', '<Tab>', api.node.open.preview, opts('Open Preview'))
-          vim.keymap.set('n', '>', api.node.navigate.sibling.next, opts('Next Sibling'))
-          vim.keymap.set('n', '<', api.node.navigate.sibling.prev, opts('Previous Sibling'))
-          vim.keymap.set('n', '.', api.node.run.cmd, opts('Run Command'))
-          -- no nowait: must wait so -[1-9]ss / -[1-9]ff / … can complete
-          vim.keymap.set('n', '-', api.tree.change_root_to_parent, {
-            desc = 'nvim-tree: Up', buffer = bufnr, noremap = true, silent = true, nowait = false,
-          })
-          vim.keymap.set('n', 'E', api.tree.expand_all, opts('Expand All'))
-          vim.keymap.set('n', 'c', api.fs.copy.node, opts('Copy'))
-          -- vim.keymap.set('n', 'C', api.tree.collapse_all, opts('Collapse All'))
-          vim.keymap.set('n', 'a', api.fs.create, opts('Create'))
-          vim.keymap.set('n', 'd', api.fs.remove, opts('Delete'))
-          vim.keymap.set('n', 'x', api.fs.cut, opts('Cut'))
-          vim.keymap.set('n', 'p', function()
-            require("utils.clipboard").paste_fs_or_nvim_tree()
-          end, opts('Paste'))
-          vim.keymap.set('n', '<C-p>', function()
-            require("utils.clipboard").paste_fs_to_nvim_tree()
-          end, opts('Paste FS clipboard'))
-          vim.keymap.set('n', 'D', diff_marks.diff, opts('Diff marked A/B paths'))
-          vim.keymap.set('n', 'X', api.fs.trash, opts('Trash'))
-          vim.keymap.set('n', 'r', api.fs.rename, opts('Rename'))
-          vim.keymap.set('n', 'R', api.tree.reload, opts('Refresh'))
-          vim.keymap.set('n', 'y', api.fs.copy.filename, opts('Copy Name'))
-          vim.keymap.set('n', 'Y', api.fs.copy.relative_path, opts('Copy Relative Path'))
-          vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
-          vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
-          vim.keymap.set('n', 'gL', git_log_node_diffbandit, opts('DiffBandit Git Log: File/Dir'))
-          vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
-          vim.keymap.set('n', 'b', diff_marks.toggle_under_cursor, opts('Toggle Diff A/B mark'))
-          bind_git_node_maps(function(lhs, rhs, desc)
-            vim.keymap.set('n', lhs, rhs, opts(desc))
-          end)
-          vim.keymap.set('n', 'sd', find_dir_node, opts('Find Directory ([count]sd = hierarchy level)'))
-          vim.keymap.set('n', 'sD', find_dir_node_from_yank, opts('Find Directory (yank) ([count]sD)'))
-          vim.keymap.set('n', 'ss', search_unnamed_node, opts('Search yank ([count]ss = hierarchy level)'))
-          vim.keymap.set('n', 'sS', search_clipboard_node, opts('Search clipboard ([count]sS)'))
-          vim.keymap.set('n', 'sg', search_grep_node, opts('Search ([count]sg)'))
-          vim.keymap.set('n', 'ff', find_files_node, opts('Find Files ([count]ff = hierarchy level)'))
-          vim.keymap.set('n', 'fF', find_files_node_from_yank, opts('Find Files (yank) ([count]fF)'))
-          bind_hierarchy_zero_maps(function(lhs, rhs, desc)
-            vim.keymap.set('n', lhs, rhs, opts(desc))
-          end)
-          bind_hierarchy_up_maps(function(lhs, rhs, desc)
-            vim.keymap.set('n', lhs, rhs, opts(desc))
-          end)
-          -- Copy the file using cb copy
-          vim.keymap.set(
-            "n",
-            "C",
-            require("utils.clipboard").copy_fs_object_from_nvim_tree,
-            { noremap = true, silent = true, desc = "Copy filesystem object" }
-          )
-        end,
-
-        view = {
-          width = 50,
-          side = "left",
-          preserve_window_proportions = true,
-          float = { enable = false },
-          number = true,
-          relativenumber = true,
-        },
-
-        update_focused_file = {
-          enable = true,
-          update_root = true,
-        },
-
-        hijack_cursor = true,
-        renderer = {
-          decorators = renderer_decorators,
-          indent_markers = { enable = true },
-          highlight_opened_files = "icon",
-          icons = {
-            show = { file = true, folder = true, git = true },
-            glyphs = {
-              git = {
-                unstaged  = "✗",
-                staged    = "✓",
-                unmerged  = "",
-                renamed   = "➜",
-                untracked = "★",
-                deleted   = "",
-                ignored   = "◌",
-              },
-            },
-          },
-          highlight_git = true,  -- <<< enable git highlight
-        },
-
-        git = {
-          enable = true,      -- show git status icons
-          ignore = false,     -- show ignored files
-          timeout = 500,
-        },
-        -- Huge trees (Android/kernel) exhaust FS watchers and spam
-        -- "Could not start the fs_event watcher". Refresh via R or BufWritePost.
-        filesystem_watchers = {
-          enable = false,
-        },
-        modified = {
-          enable = true,
-          show_on_dirs = true,
-          show_on_open_dirs = true,
-        },
-        sync_root_with_cwd = true,
-        respect_buf_cwd = true,
-      }
+      require("nvim-tree").setup(tree_config.normal(tree_on_attach))
 
       -- Optional: auto-refresh after writing a file
       vim.cmd([[
@@ -877,50 +806,9 @@ return {
         local tree_view = api.tree
 
         if tree_view.is_visible() then
-          tree_view.close_in_this_tab()()
+          tree_view.close_in_this_tab()
         else
-          require("nvim-tree").setup({
-            hijack_directories = { enable = true },
-            filters = {
-              git_ignored = true,
-              git_clean   = true,
-            },
-            git = {
-              enable  = true,      -- must be true for git filters to work
-              timeout = 4000,      -- git timeout in milliseconds
-            },
-            filesystem_watchers = {
-              enable = false,
-            },
-            renderer = {
-              decorators = renderer_decorators,
-              group_empty = true,
-              root_folder_label = false,
-              indent_width = 1,
-              indent_markers = { enable = false },
-              highlight_git = true,
-            },
-            update_focused_file = {
-              enable = true,      -- highlight the current file in the tree
-              update_root = true, -- optionally change the root to the file's directory
-            },
-            view = {
-              width = 40,
-              side = "left",
-              preserve_window_proportions = true,
-              float = { enable = false },
-              number = true,
-              relativenumber = true,
-            },
-            actions = {
-              expand_all = { max_folder_discovery = 300 },
-            },
-            -- on_attach = function(bufnr)
-            --   vim.defer_fn(function()
-            --     api.tree.expand_all()
-            --   end, 10)
-            -- end,
-          })
+          require("nvim-tree").setup(tree_config.git_only())
 
           api.tree.open()
           api.tree.reload()
@@ -933,164 +821,33 @@ return {
       local function open_normal_tree()
         local api = require("nvim-tree.api")
         local tree_view = api.tree
-      
+
         if tree_view.is_visible() then
           tree_view.close_in_this_tab()
         else
-        require("nvim-tree").setup {
-          disable_netrw = true,
-          hijack_netrw = true,
-          hijack_directories = { enable = true },
-          open_on_tab = false,
-
-          -- Keymaps
-          on_attach = function(bufnr)
-            local api = nvim_tree_api
-            local function opts(desc)
-              return { desc = 'nvim-tree: ' .. desc, buffer = bufnr, noremap = true, silent = true, nowait = true }
-            end
-
-            vim.keymap.set('n', '<C-e>', '<C-e>', opts('Scroll down'))
-            vim.keymap.set('n', '<C-]>', api.tree.change_root_to_node, opts('CD'))
-            vim.keymap.set('n', '<C-k>', api.node.show_info_popup, opts('Info'))
-            vim.keymap.set('n', '<C-r>', api.fs.rename_sub, opts('Rename: Omit Filename'))
-            vim.keymap.set('n', '<C-t>', api.node.open.tab, opts('Open: New Tab'))
-            vim.keymap.set('n', '<C-v>', api.node.open.vertical, opts('Open: Vertical Split'))
-            vim.keymap.set('n', '<C-x>', api.node.open.horizontal, opts('Open: Horizontal Split'))
-            vim.keymap.set('n', '<BS>', api.node.navigate.parent_close, opts('Close Directory'))
-            vim.keymap.set('n', '<CR>', api.node.open.edit, opts('Open'))
-            vim.keymap.set('n', '<Tab>', api.node.open.preview, opts('Open Preview'))
-            -- O: same oil.nvim jump as the main setup's on_attach.
-            vim.keymap.set('n', 'O', oil_open_node, opts('Open in oil.nvim'))
-            vim.keymap.set('n', '>', api.node.navigate.sibling.next, opts('Next Sibling'))
-            vim.keymap.set('n', '<', api.node.navigate.sibling.prev, opts('Previous Sibling'))
-            vim.keymap.set('n', '.', api.node.run.cmd, opts('Run Command'))
-            -- no nowait: must wait so -[1-9]ss / -[1-9]ff / … can complete
-            vim.keymap.set('n', '-', api.tree.change_root_to_parent, {
-              desc = 'nvim-tree: Up', buffer = bufnr, noremap = true, silent = true, nowait = false,
-            })
-            vim.keymap.set('n', 'E', api.tree.expand_all, opts('Expand All'))
-            -- vim.keymap.set('n', 'C', api.tree.collapse_all, opts('Collapse All'))
-            vim.keymap.set('n', 'a', api.fs.create, opts('Create'))
-            vim.keymap.set('n', 'd', api.fs.remove, opts('Delete'))
-            vim.keymap.set('n', 'x', api.fs.cut, opts('Cut'))
-            vim.keymap.set('n', 'c', api.fs.copy.node, opts('Copy'))
-            vim.keymap.set('n', 'p', function()
-              require("utils.clipboard").paste_fs_or_nvim_tree()
-            end, opts('Paste'))
-            vim.keymap.set('n', '<C-p>', function()
-              require("utils.clipboard").paste_fs_to_nvim_tree()
-            end, opts('Paste FS clipboard'))
-            vim.keymap.set('n', 'D', diff_marks.diff, opts('Diff marked A/B paths'))
-            vim.keymap.set('n', 'X', api.fs.trash, opts('Trash'))
-            vim.keymap.set('n', 'r', api.fs.rename, opts('Rename'))
-            vim.keymap.set('n', 'R', api.tree.reload, opts('Refresh'))
-            vim.keymap.set('n', 'y', api.fs.copy.filename, opts('Copy Name'))
-            vim.keymap.set('n', 'Y', api.fs.copy.relative_path, opts('Copy Relative Path'))
-            vim.keymap.set('n', 'gy', api.fs.copy.absolute_path, opts('Copy Abosulute Path'))
-            vim.keymap.set('n', 'gl', git_log_node, opts('Git Log: File/Dir'))
-          vim.keymap.set('n', 'gL', git_log_node_diffbandit, opts('DiffBandit Git Log: File/Dir'))
-            vim.keymap.set('n', 'go', git_status_node, opts('Git Status: Dir'))
-            vim.keymap.set('n', 'b', diff_marks.toggle_under_cursor, opts('Toggle Diff A/B mark'))
-            vim.keymap.set('n', 'sd', find_dir_node, opts('Find Directory ([count]sd = hierarchy level)'))
-            vim.keymap.set('n', 'sD', find_dir_node_from_yank, opts('Find Directory (yank) ([count]sD)'))
-            vim.keymap.set('n', 'ss', search_unnamed_node, opts('Search yank ([count]ss = hierarchy level)'))
-            vim.keymap.set('n', 'sS', search_clipboard_node, opts('Search clipboard ([count]sS)'))
-            vim.keymap.set('n', 'sg', search_grep_node, opts('Search ([count]sg)'))
-            vim.keymap.set('n', 'ff', find_files_node, opts('Find Files ([count]ff = hierarchy level)'))
-            vim.keymap.set('n', 'fF', find_files_node_from_yank, opts('Find Files (yank) ([count]fF)'))
-            bind_hierarchy_zero_maps(function(lhs, rhs, desc)
-              vim.keymap.set('n', lhs, rhs, opts(desc))
-            end)
-            bind_hierarchy_up_maps(function(lhs, rhs, desc)
-              vim.keymap.set('n', lhs, rhs, opts(desc))
-            end)
-            -- Copy the file using cb copy
-            vim.keymap.set(
-              "n",
-              "C",
-              require("utils.clipboard").copy_fs_object_from_nvim_tree,
-              { noremap = true, silent = true, desc = "Copy filesystem object" }
-            )
-          end,
-
-          view = {
-            width = 50,
-            side = "left",
-            preserve_window_proportions = true,
-            float = { enable = false },
-            number = true,
-            relativenumber = true,
-          },
-
-          update_focused_file = {
-            enable = true,
-            update_root = true,
-          },
-
-          hijack_cursor = true,
-
-          renderer = {
-            decorators = renderer_decorators,
-            indent_markers = { enable = true },
-            highlight_opened_files = "icon",
-            icons = {
-              show = { file = true, folder = true, git = true },
-              glyphs = {
-                git = {
-                  unstaged  = "✗",
-                  staged    = "✓",
-                  unmerged  = "",
-                  renamed   = "➜",
-                  untracked = "★",
-                  deleted   = "",
-                  ignored   = "◌",
-                },
-              },
-            },
-            highlight_git = true,  -- <<< enable git highlight
-          },
-
-          git = {
-            enable = true,      -- show git status icons
-            ignore = false,     -- show ignored files
-            timeout = 500,
-          },
-
-          -- Same as main setup: avoid watcher spam on huge trees.
-          filesystem_watchers = {
-            enable = false,
-          },
-
-          sync_root_with_cwd = true,
-          respect_buf_cwd = true,
-        }
-      
-        -- Open and reload the tree
-        api.tree.open()
-        api.tree.reload()
+          require("nvim-tree").setup(tree_config.normal(tree_on_attach))
+          api.tree.open()
+          api.tree.reload()
         end
       end
-      
+
       -- Keymap for normal tree
       vim.keymap.set( "n", "<leader>e", open_normal_tree, { desc = "Toggle normal Nvim-tree" })
+      -- Change workspace and Nvim-Tree root
+      vim.keymap.set("n", "<leader>cd", function()
+        local cwd = vim.loop.cwd()
+        if not cwd:match("/$") then cwd = cwd .. "/" end
+        local input = vim.fn.input("Enter new workspace path: ", cwd, "dir")
+        if input ~= "" and vim.fn.isdirectory(input) == 1 then
+          vim.api.nvim_set_current_dir(input)
+          local api = require("nvim-tree.api")
+          api.tree.change_root(input)
+          api.tree.reload()
+          print("Workspace changed to: " .. input)
+        else
+          print("Invalid directory: " .. input)
+        end
+      end, { desc = "Change workspace directory" })
     end,
   },
-
-
-  -- Change workspace and Nvim-Tree root
-  vim.keymap.set("n", "<leader>cd", function()
-    local cwd = vim.loop.cwd()
-    if not cwd:match("/$") then cwd = cwd .. "/" end
-    local input = vim.fn.input("Enter new workspace path: ", cwd, "dir")
-    if input ~= "" and vim.fn.isdirectory(input) == 1 then
-      vim.api.nvim_set_current_dir(input)
-      local api = require("nvim-tree.api")
-      api.tree.change_root(input)
-      api.tree.reload()
-      print("Workspace changed to: " .. input)
-    else
-      print("Invalid directory: " .. input)
-    end
-  end, { desc = "Change workspace directory" }),
 }

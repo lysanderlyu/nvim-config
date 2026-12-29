@@ -570,8 +570,8 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
 
 放在 `snips/` 目录中，支持不同语言。不想先输入关键字时，可在 Insert 模式按 `<C-Space>`，或在 Normal 模式按 `<leader>sn`，会列出当前文件类型全部可用片段。
 
-- `snippets/c.json`：vs-code 样式的代码片段  
-- `snippets/dts.json`：Device Tree 片段。打开 `.dts` / `.dtsi` / `.dtso` 后可用：
+- `snips/package.json` + `snips/snippets/`：friendly-snippets 风格的 VS Code JSON 片段；`lua/plugins/luaSnip.lua` 的 `from_vscode.lazy_load` 按 `package.json` 里 `contributes.snippets` 的清单登记加载，新增 JSON 片段文件要同步登记
+- `snips/snippets/dts.json`：Device Tree 片段。打开 `.dts` / `.dtsi` / `.dtso` 后可用：
     - `delprop` / `delete-property` → `/delete-property/ property-name;`
     - `delnode` / `delete-node` → `/delete-node/ node-name;`
     - `omit` → `/omit-if-no-ref/ node-name;`
@@ -586,8 +586,7 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
     - `regulatorfixed` / `regfixed` → `regulator-fixed` 节点
     - 其它：`dts-v1`、`dtsinclude`、`incbin`、`bits`、`memreserve`、`fragment` / `overlay`
     - 片段快捷键：Insert 模式 `<C-l>` 展开/跳到下一占位符；如果当前是 choice 节点（如 `status` 的 okay/disabled），`<C-l>` 改为切换选项；`<C-j>` / `<C-k>` 前后跳位，`<C-e>` 退出片段
-- `all.lua`：通用片段  
-- `c.lua`：C 语言片段  
+- `snips/c.lua`：C 语言 Lua 片段（由 `configs/init.lua` 的 `from_lua.load` 加载）
     当你打开的是C语言文件，并输入`fn1` 或者 `fn2` 然后回车，就会自动插入预定好的片段：
     ```c
     /**
@@ -600,10 +599,7 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
     void func_name(param1) {
     }
     ```
-- `csharp.lua`：C# 片段  
-    适用于csharp源码使用的预定义片段
-- `java.lua`：Java 片段  
-    与同上类似
+- 其它语言的 Lua 片段可在 `snips/` 下新建 `<filetype>.lua`（如 `c.lua` 对应 `c` 文件类型）
 
 ---
 
