@@ -489,6 +489,10 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
 | `<leader>dg` | diffget 获取修改 |
 | `<leader>dp` | diffput 推送修改 |
 
+#### PlantUML 内联渲染
+
+markdown 里的 plantuml 围栏代码块由 snacks.image 调 `plantuml -tpng` 渲染成图，内嵌在代码块下方；转换结果缓存在 `~/.cache/nvim/snacks/image/`。直接打开 `*.puml` 文件（filetype `plantuml`）会把每个 `@startuml … @enduml` 块分别渲染成图，显示在该块 `@startuml` 那行下面（源码保持原样可编辑；同一文件里有多个块时每张图都会显示）；输入时不重复编译，`:w` 保存后按新内容重新生成，缓存源文件/PNG 在 `~/.cache/nvim/snacks/image/puml/`。`skinparam dpi` 只影响 PNG 像素密度，内嵌显示是按窗口等比缩放的，改 dpi 不会让图里的字相对变大；特别大的图（节点多）建议拆成多个 `@startuml` 块，或用 `<leader>pt` 浏览器预览 / `<leader>cp` 外部查看器放大看。需要终端支持 kitty graphics（Ghostty）且用的是本配置的 snacks.image；如果图没出现先确认在 Ghostty 里打开、以及 `plantuml` 在 `PATH` 中。
+
 #### Haunt 行内注释
 
 注释以 ghost text 显示在代码行尾，内容保存在文件之外（按 git 分支区分，默认显示在行尾）。

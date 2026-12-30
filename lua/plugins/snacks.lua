@@ -372,6 +372,8 @@ return {
     },
     config = function(_, opts)
       require("snacks").setup(opts)
+      -- Standalone *.puml inline preview (synthetic match into snacks.image).
+      require("utils.puml_preview").setup()
       -- Markdown diagrams (mermaid / puml / math) follow the screen: at most
       -- 80% of the screen width and 90% of the screen height. state() is
       -- called on every update, and doc.auto_resize re-runs update() when the
