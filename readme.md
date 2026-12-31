@@ -321,11 +321,11 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 
 > `:DiffBanditFolderDiff {left} {right}` 只能对比本地路径。需要对比远程主机目录时，先用 `sshfs user@host:/path ~/mnt/remote` 挂载远程目录，或先 `rsync -a --delete user@host:/path/ /tmp/remote-snapshot/` 同步一份快照，再对本地副本做文件夹对比。
 
-普通目录对比（`:DiffBanditFolderDiff {left} {right}`，或在 nvim-tree 中用 `b` 标记 A/B 两个目录后 `:DiffBanditMarked`）是 commit panel 那种布局：左侧列出有差异的文件（`M` 内容不同，`A` 只在右目录，`D` 只在左目录，`R` 改名：内容相似度 ≥50% 时把左侧的删除文件和右侧的新增文件配对成 `旧名 → 新名`，规则类似 `git -M`，文本按行字节相似度计算，单文件上限 5MB），右侧显示选中文件的 diff，在左侧列表里 `j` / `k` 移动即可预览（50ms 防抖，不用按回车）：
+普通目录对比（`:DiffBanditFolderDiff {left} {right}`，或在 nvim-tree 中用 `b` 标记 A/B 两个目录后 `:DiffBanditMarked`）是 commit panel 那种布局：左侧列出有差异的文件（`M` 内容不同，`A` 只在右目录，`D` 只在左目录，`R` 改名：内容相似度 ≥50% 时把左侧的删除文件和右侧的新增文件配对成 `旧名 → 新名`，规则类似 `git -M`，文本按行字节相似度计算，单文件上限 5MB），右侧显示选中文件的 diff，在左侧列表里 `j` / `k` 移动即可预览（50ms 防抖，不用按回车；左侧列表显示相对行号）：
 
 | 快捷键 | 功能 |
 |--------|------|
-| `j` / `k` | 在左侧文件列表移动并向右侧预览该文件 |
+| `j` / `k` | 在左侧文件列表移动并向右侧预览该文件；支持 count，`5j` / `3k` 一次跳过 5 / 3 个文件（自动跳过目录/分组行） |
 | `<CR>` | 聚焦右侧 diff |
 | `C` | 从 diff 回到左侧文件列表 |
 | `J` / `K` | 光标留在列表，把预览的 diff 向下 / 向上滚半页 |
@@ -341,11 +341,11 @@ DiffBandit 的所有视图里关闭了 snacks 的平滑滚动（跳转直接落�
 
 普通目录对比扫描默认跳过预设组里的文件：`git`（`.git` 目录及 `.gitignore` / `.gitattributes` / `.gitmodules` / `.gitkeep` / `.mailmap`）、`binary`（`.o .a .so .ko .bin .img .elf .lib .dll .exe .pyc .pyo .class .jar`）、`build`（`node_modules` / `__pycache__` / `.venv` / `.pytest_cache` 目录及 `.mod .cmd .d .map .log`）、`docs`（`.pdf .doc .docx .xls .xlsx .ppt .pptx`，纯文本 `.md` / `.rst` / `.txt` 不忽略）、`media`（图片/音视频后缀）、`temp`（`.DS_Store`、`Thumbs.db`、`.swp .swo .tmp .bak .orig .rej`）。分组定义在 `lua/utils/diffbandit_dirqueue.lua` 的 `M.ignore_groups`，默认启用 `binary` / `build` / `docs` / `media` / `temp`（`M.ignore_enabled`）；`git` 组另算：左右任一目录向上能找到 `.git`（处于 git 仓库内）时自动开启，非 git 目录不开（`M.ignore_overrides` 存运行时开关）；`M.ignore_dirs` / `M.ignore_suffix` 可加一次性条目，`.git` 目录始终跳过。运行中可用 `:DiffBanditIgnore` 查看各组状态（`✓` 已开启、`○` 未开启），`:DiffBanditIgnore docs` 切换某一组（当前目录对比面板会自动重扫），Tab 可补全组名（补全列表只显示组名，状态看 `:DiffBanditIgnore` 的无参数输出）；等价于 `:lua require("utils.diffbandit_dirqueue").ignore("docs")` 后按 `R`。被忽略但有差异的文件不丢弃：排在左侧列表末尾，行首用 `⊘` 并灰显，可以照常预览和跳转。
 
-Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上的 `gS` 只看该目录）也是同样的左侧文件列表 + 右侧预览布局（DiffBandit 的 commit panel）：左侧按「Changes / Unversioned Files」分组并标出暂存状态（`□` 未暂存、`◧` 部分暂存、`▣` 已暂存），`j` / `k` 移动即预览；此面板额外支持暂存与提交：
+Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上的 `gS` 只看该目录）也是同样的左侧文件列表 + 右侧预览布局（DiffBandit 的 commit panel）：左侧按「Changes / Unversioned Files」分组并标出暂存状态（`□` 未暂存、`◧` 部分暂存、`▣` 已暂存），左侧列表显示相对行号，`j` / `k` 移动即预览；此面板额外支持暂存与提交：
 
 | 快捷键 | 功能 |
 |--------|------|
-| `j` / `k` | 文件列表移动并预览右侧 diff |
+| `j` / `k` | 文件列表移动并预览右侧 diff；支持 count，`5j` / `3k` 一次移动 5 / 3 个文件（自动跳过目录/分组行） |
 | `<Tab>` | 文件列表里 stage / unstage 选中文件；diff 里 stage / unstage 当前 hunk；提交信息窗口里切换 amend |
 | `x` | checkout 选中文件：`git checkout -- <file>`，丢弃未暂存修改 / 恢复已删除文件（会先确认）；已有暂存改动时仍按 git checkout 语义只还原工作区，文件没有未暂存改动会提示用 `<Tab>` unstage；未跟踪文件提示用 `a` 删除或忽略 |
 | `<CR>` / `C` | 聚焦 diff / 回到文件列表 |

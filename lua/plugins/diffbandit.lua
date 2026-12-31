@@ -177,6 +177,11 @@ return {
       if type(panel_render_nav) == "function" and not Panel._ignored_rows_patched then
         Panel._ignored_rows_patched = true
         Panel.render_nav = function(session, ...)
+          local nav_win = session and session.panel and session.panel.nav_win
+          if nav_win and vim.api.nvim_win_is_valid(nav_win) then
+            vim.wo[nav_win].number = true
+            vim.wo[nav_win].relativenumber = true
+          end
           panel_render_nav(session, ...)
           local panel = session.panel
           if not (panel and panel.nav_buf and vim.api.nvim_buf_is_valid(panel.nav_buf)) then
@@ -198,6 +203,37 @@ return {
               })
             end
           end
+        end
+      end
+
+      -- In the left file list (folder diff panel and git status panel), j/k
+      -- accept a count: 5j / 3k moves 5 / 3 selectable rows (Panel.move skips
+      -- folder/section rows and previews the final selection).
+      if type(Panel.setup_keymaps) == "function" and not Panel._count_nav_patched then
+        Panel._count_nav_patched = true
+        local setup_panel_keymaps = Panel.setup_keymaps
+        Panel.setup_keymaps = function(session)
+          setup_panel_keymaps(session)
+          local panel = session and session.panel
+          if not (panel and panel.nav_buf and vim.api.nvim_buf_is_valid(panel.nav_buf)) then
+            return
+          end
+          local ok_keyhelp, panel_keyhelp = pcall(require, "diffbandit.util.keyhelp")
+          local base = { buffer = panel.nav_buf, nowait = true, noremap = true, silent = true }
+          local function move_with_count(delta)
+            return function()
+              for _ = 1, vim.v.count1 do
+                Panel.move(session, delta)
+              end
+            end
+          end
+          local function map_jk(lhs, delta, desc)
+            local map_opts = ok_keyhelp and panel_keyhelp.opts(panel.nav_buf, "Files", desc, base)
+              or vim.tbl_extend("force", base, { desc = "DiffBandit: " .. desc })
+            vim.keymap.set("n", lhs, move_with_count(delta), map_opts)
+          end
+          map_jk("j", 1, "Next file (previews it)")
+          map_jk("k", -1, "Previous file (previews it)")
         end
       end
 
