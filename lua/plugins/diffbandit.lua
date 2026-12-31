@@ -234,6 +234,34 @@ return {
           end
           map_jk("j", 1, "Next file (previews it)")
           map_jk("k", -1, "Previous file (previews it)")
+
+          -- Ctrl+t / Ctrl+v / Ctrl+s open the selected file the same way as
+          -- gf (at the active hunk), but in a new tab / vertical / horizontal
+          -- split. Panel.open_file reads navigation.open_file_cmd, so swap it
+          -- for the call and restore it afterwards.
+          local function map_open_file(lhs, cmd, desc)
+            local map_opts = ok_keyhelp and panel_keyhelp.opts(panel.nav_buf, "Files", desc, base)
+              or vim.tbl_extend("force", base, { desc = "DiffBandit: " .. desc })
+            vim.keymap.set("n", lhs, function()
+              local navigation = session.config and session.config.navigation
+              if type(navigation) ~= "table" then
+                vim.notify("DiffBandit: session has no navigation config", vim.log.levels.ERROR)
+                return
+              end
+              local previous = navigation.open_file_cmd
+              navigation.open_file_cmd = cmd
+              local ok, result = pcall(Panel.open_file, session)
+              navigation.open_file_cmd = previous
+              if not ok then
+                vim.notify(tostring(result), vim.log.levels.ERROR)
+                return
+              end
+              return result
+            end, map_opts)
+          end
+          map_open_file("<C-t>", "tabedit", "Open selected file in a new tab at the active hunk")
+          map_open_file("<C-v>", "vsplit", "Open selected file in a vertical split at the active hunk")
+          map_open_file("<C-s>", "split", "Open selected file in a horizontal split at the active hunk")
         end
       end
 

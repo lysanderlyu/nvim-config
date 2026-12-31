@@ -327,6 +327,7 @@ Neovim 支持多开TAB，就像VScode多开文件一样
 |--------|------|
 | `j` / `k` | 在左侧文件列表移动并向右侧预览该文件；支持 count，`5j` / `3k` 一次跳过 5 / 3 个文件（自动跳过目录/分组行） |
 | `<CR>` | 聚焦右侧 diff |
+| `<C-t>` / `<C-v>` / `<C-s>` | 新 tab / 垂直分屏 / 水平分屏打开左侧选中的文件（定位到当前 hunk，同 `gf`） |
 | `C` | 从 diff 回到左侧文件列表 |
 | `J` / `K` | 光标留在列表，把预览的 diff 向下 / 向上滚半页 |
 | `]c` / `[c` | 预览里跳到下一个 / 上一个 hunk |
@@ -349,6 +350,7 @@ Git 改动面板（`<leader>gS`、`:DiffBanditGitFolder`，nvim-tree 目录上�
 | `<Tab>` | 文件列表里 stage / unstage 选中文件；diff 里 stage / unstage 当前 hunk；提交信息窗口里切换 amend |
 | `x` | checkout 选中文件：`git checkout -- <file>`，丢弃未暂存修改 / 恢复已删除文件（会先确认）；已有暂存改动时仍按 git checkout 语义只还原工作区，文件没有未暂存改动会提示用 `<Tab>` unstage；未跟踪文件提示用 `a` 删除或忽略 |
 | `<CR>` / `C` | 聚焦 diff / 回到文件列表 |
+| `<C-t>` / `<C-v>` / `<C-s>` | 新 tab / 垂直分屏 / 水平分屏打开左侧选中的文件（定位到当前 hunk，同 `gf`） |
 | `a` | 文件操作（discard、delete、ignore 等） |
 | `cc` | 聚焦提交信息窗口，`:w` 提交 |
 | `>>` / `<<`、`<leader>dg` / `<leader>dp` | 复制当前 hunk 到右侧 / 左侧 |
