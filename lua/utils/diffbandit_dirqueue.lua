@@ -27,7 +27,7 @@ M.ignore_groups = {
   },
   build = {
     dirs = { "node_modules", "__pycache__", ".venv", ".pytest_cache" },
-    suffixes = { ".mod", ".cmd", ".d", ".map", ".log" },
+    suffixes = { ".mod", ".mod.c", ".cmd", ".d", ".map", ".log" },
   },
   docs = {
     suffixes = {
