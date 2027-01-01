@@ -1,0 +1,45 @@
+diff --git a/lua/noice/ui/popupmenu/nui.lua b/lua/noice/ui/popupmenu/nui.lua
+index 0b26931..65e8cde 100644
+--- a/lua/noice/ui/popupmenu/nui.lua
++++ b/lua/noice/ui/popupmenu/nui.lua
+@@ -93,10 +93,22 @@ function M.opts(state)
+       local pos = Api.get_cmdline_position()
+       if pos then
+         opts.relative = { type = "editor" }
+-        opts.position = {
+-          row = pos.screenpos.row,
+-          col = pos.screenpos.col + state.col - padding.left,
+-        }
++        -- A floating Noice cmdline popup (pos.win is a floating window) is
++        -- not necessarily on the last screen row, so anchoring at
++        -- pos.screenpos.row puts the menu on top of the cmdline itself.
++        -- Put it just below the popup and align it with the cmdline cursor.
++        local popup = pos.win ~= nil and vim.api.nvim_win_get_config(pos.win).relative ~= ""
++        if popup then
++          opts.position = {
++            row = pos.screenpos.row + 1,
++            col = pos.screenpos.col + math.max(0, vim.fn.getcmdpos() - 1) - padding.left,
++          }
++        else
++          opts.position = {
++            row = pos.screenpos.row,
++            col = pos.screenpos.col + state.col - padding.left,
++          }
++        end
+         -- the padding might get the window below 0
+         if opts.position.col < 0 then
+           opts.position.col = 0
+@@ -189,6 +201,13 @@ function M.show(state)
+     }, opts)
+   )
+ 
++  -- Keep the cmdline completion menu on screen when the cursor is near the
++  -- right edge (the cursor-following col may otherwise overflow).
++  if is_cmdline and opts.position and type(opts.position.col) == "number" then
++    local width = (opts.size and opts.size.width or (max_width + 1)) + ((opts.border and 2) or 0)
++    opts.position.col = math.max(0, math.min(opts.position.col, vim.o.columns - width))
++  end
++
+   ---@type NuiTreeNode[]
+   local items = vim.tbl_map(function(item)
+     return Menu.item(item)

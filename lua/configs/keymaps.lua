@@ -1,6 +1,18 @@
 local builtin = require("telescope.builtin")
 local opts = { noremap = true, silent = true }
 
+-- While the wildmenu completion popup is open, Neovim's <Up>/<Down> keys move
+-- to the parent/child directory in filename completion (each <Up> appends
+-- ../), which feels like the completion list is stuck. Make <Up>/<Down>
+-- select the previous/next completion item while the popup is open; outside
+-- it they keep the normal command-line history behavior.
+vim.keymap.set("c", "<Up>", function()
+  return vim.fn.wildmenumode() == 1 and "<C-p>" or "<Up>"
+end, { expr = true, replace_keycodes = true, desc = "Cmdline: previous completion item / older history" })
+vim.keymap.set("c", "<Down>", function()
+  return vim.fn.wildmenumode() == 1 and "<C-n>" or "<Down>"
+end, { expr = true, replace_keycodes = true, desc = "Cmdline: next completion item / newer history" })
+
 -- Custom command key
 -- Quick select all the text with a delay
 vim.keymap.set("n", "<leader>;a", function()

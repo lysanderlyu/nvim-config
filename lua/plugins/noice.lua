@@ -3,6 +3,25 @@ return {
     "folke/noice.nvim",
     lazy = true,
     event = "VeryLazy",
+    -- Local patch: for the floating cmdline popup, anchor the completion
+    -- popupmenu below the popup and follow the cmdline cursor column.
+    -- Re-applied after (re)install/update; re-check against upstream when
+    -- updating the plugin.
+    build = function(plugin)
+      local patch = vim.fn.stdpath("config") .. "/patches/noice-cmdline-popupmenu.patch"
+      if vim.fn.filereadable(patch) == 0 then
+        return
+      end
+      local dir = plugin.dir
+      local check = vim.system({ "git", "-C", dir, "apply", "--reverse", "--check", patch }, { text = true }):wait()
+      if check.code == 0 then
+        return
+      end
+      local apply = vim.system({ "git", "-C", dir, "apply", patch }, { text = true }):wait()
+      if apply.code ~= 0 then
+        vim.notify("noice cmdline popupmenu patch failed: " .. vim.trim(apply.stderr or ""), vim.log.levels.ERROR)
+      end
+    end,
     dependencies = {
       "MunifTanjim/nui.nvim",
       "rcarriga/nvim-notify",
@@ -19,6 +38,19 @@ return {
           opts = {
             position = { row = 5, col = "50%" },
             size = { width = 90, height = "auto" },
+          },
+        },
+        views = {
+          -- Let Noice position the menu relative to the cmdline cursor (the
+          -- local patch in noice/ui/popupmenu/nui.lua anchors it just below
+          -- the floating cmdline popup and follows the cursor column).
+          cmdline_popupmenu = {
+            relative = "editor",
+            size = { width = "auto", height = "auto", max_height = 15 },
+            border = { style = "rounded", padding = { 0, 1 } },
+            win_options = {
+              winhighlight = { Normal = "Normal", FloatBorder = "NoiceCmdlinePopupBorder" },
+            },
           },
         },
         messages = {
